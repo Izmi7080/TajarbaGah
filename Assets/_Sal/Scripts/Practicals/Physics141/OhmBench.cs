@@ -38,11 +38,18 @@ namespace VirtualLab.Physics141
         public Transform SupplyPower { get; private set; }
         internal Transform SupplyView { get; private set; }
         internal Transform SampleView { get; private set; }
+        internal Transform CleanView { get; private set; }
+        readonly Transform[] wireViews = new Transform[2];
+        int wireViewIndex;
+        Lead? wireViewLead;
+        Button diagramButton;
+        AudioClip scrape;
 
         void Start()
         {
             audioSource = gameObject.AddComponent<AudioSource>();
             click = Resources.Load<AudioClip>("Practicals/ChemistryAudio/Click");
+            scrape = Resources.Load<AudioClip>("Practicals/ChemistryAudio/Grind");
             targetFov = ordinaryFov = Rig.ViewCamera.fieldOfView;
             BuildSupplyControls();
             SquareOverview();
@@ -50,6 +57,7 @@ namespace VirtualLab.Physics141
             SampleView.SetParent(Overview.parent.Find("Nichrome board"), false);
             SampleView.localPosition = new Vector3(.12f, .33f, -.37f);
             SampleView.localRotation = Quaternion.LookRotation(new Vector3(-.12f, -.28f, .37f));
+            BuildCleanView();
             var screen = new GameObject("Practical HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             screen.transform.SetParent(transform, false);
             screen.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
@@ -77,8 +85,7 @@ namespace VirtualLab.Physics141
             var all = benchBounds[0];
             foreach (var item in benchBounds) all.Encapsulate(item);
             hud.Board = SalTeachingBoard.CreateBehind(transform, all, Overview.position, Overview.rotation,
-                CameraDirector.OverviewFov, 16f / 9f, safe, Rig.ViewCamera, .74f, .40f);
-            hud.Board.Dock.anchoredPosition = new Vector2(24, -116);
+                CameraDirector.OverviewFov, 16f / 9f, safe, Rig.ViewCamera, .79f, .40f);
             useBench = OhmUi.Button(safe, "Use bench", .84f, .047f, .976f, .122f, EnterBench);
             circuit = new OhmCircuitPage(safe, this, ClosePage, () => wiring.Guided);
             workbook = new OhmWorkbook(safe, measurements, () => { QueueSave(); walkthrough.Invalidate(); }, () => { workbook.Hide(); ClosePage(); });
@@ -90,6 +97,14 @@ namespace VirtualLab.Physics141
             workbookIcon = navigation[1];
             navigation[2].gameObject.SetActive(PracticalLauncher.Available);
             tools = OhmUi.Button(safe, "Wiring tools", .027f, .029f, .168f, .088f, ToggleTools);
+            // HCI 2026-12 (feedback round 2): the drawn circuit can be opened again at any time after step 2 (view only).
+            diagramButton = OhmUi.Button(safe, "Circuit diagram", 1, 1, 1, 1, () => { PlayClick(); OpenDiagram(true); });
+            var diagramRect = (RectTransform)diagramButton.transform;
+            diagramRect.pivot = new Vector2(1, 1);
+            diagramRect.sizeDelta = new Vector2(220, PracticalUiStyle.MenuButtonSize);
+            diagramRect.anchoredPosition = new Vector2(-18 - PracticalUiStyle.MenuButtonSize - 14, -14);
+            PracticalUiStyle.ThemeButton(diagramButton, false);
+            diagramButton.gameObject.SetActive(false);
             toolsHighlight = tools.gameObject.AddComponent<Outline>();
             toolsHighlight.effectColor = SalTheme.Get(SalTheme.Role.Accent);
             toolsHighlight.effectDistance = new Vector2(2, 2);
@@ -131,9 +146,11 @@ namespace VirtualLab.Physics141
             if (!atBench)
             {
                 useBench.gameObject.SetActive(Vector3.Distance(Rig.transform.position, Table.position) < .48f);
+                diagramButton.gameObject.SetActive(false);
                 return;
             }
             walkthrough.Update(true);
+            diagramButton.gameObject.SetActive(circuit.IsComplete(wiring.Guided) && !wiring.Busy);
         }
 
         void LateUpdate()
@@ -256,11 +273,72 @@ namespace VirtualLab.Physics141
 
         internal void ShowWorkbook(bool visible) => workbookIcon.gameObject.SetActive(visible);
 
-        internal void OpenDiagram()
+        internal void OpenDiagram() => OpenDiagram(false);
+
+        void OpenDiagram(bool viewOnly)
         {
             if (wiring.Busy) return;
             SetModal(true);
-            circuit.Show();
+            circuit.Show(viewOnly);
+        }
+
+        /// <summary>Top-down close-up of the lead tray: the probe, its metal tip and the sandpaper fill the view.</summary>
+        void BuildCleanView()
+        {
+            var tray = Overview.parent.Find("Lead preparation tray");
+            var probe = tray.Find("Probe tip").position;
+            var paper = tray.Find("Sandpaper").position;
+            var centre = Vector3.Lerp(probe, paper, .55f);
+            var rotation = Quaternion.Euler(62, Overview.eulerAngles.y, 0);
+            CleanView = new GameObject("Lead cleaning close-up").transform;
+            CleanView.SetParent(tray, true);
+            CleanView.SetPositionAndRotation(centre - rotation * Vector3.forward * .19f - Vector3.up * .01f, rotation);
+        }
+
+        /// <summary>
+        /// A close-up framing both posts of one lead (with room for the coach line below), so each post is large enough to
+        /// touch with a finger. Two views alternate so the camera glides from one connection to the next.
+        /// </summary>
+        internal Transform WireView(Lead lead)
+        {
+            if (wireViewLead is Lead shown && shown.Joins(lead.from, lead.to) && wireViews[wireViewIndex] != null)
+                return wireViews[wireViewIndex];
+            wireViewLead = lead;
+            wireViewIndex ^= 1;
+            if (wireViews[wireViewIndex] == null)
+            {
+                wireViews[wireViewIndex] = new GameObject("Connection close-up " + (wireViewIndex + 1)).transform;
+                wireViews[wireViewIndex].SetParent(Overview.parent, true);
+            }
+            var view = wireViews[wireViewIndex];
+            var a = Sockets[(int)lead.from].position;
+            var b = Sockets[(int)lead.to].position;
+            var centre = (a + b) * .5f;
+            var rotation = Quaternion.Euler(46, Overview.eulerAngles.y, 0);
+            var right = rotation * Vector3.right;
+            var up = rotation * Vector3.up;
+            var forward = rotation * Vector3.forward;
+            float tanVertical = Mathf.Tan(ordinaryFov * .5f * Mathf.Deg2Rad);
+            float tanHorizontal = tanVertical * Mathf.Max(1.2f, Rig.ViewCamera.aspect);
+            // Fit both posts with a margin, allowing for perspective (nearer points spread wider on screen).
+            float distance = .24f;
+            foreach (var point in new[] { a, b })
+            {
+                var offset = point - centre;
+                float depth = Vector3.Dot(offset, forward);
+                float across = Mathf.Abs(Vector3.Dot(offset, right)) + .05f;
+                float height = Mathf.Abs(Vector3.Dot(offset, up)) + .04f;
+                distance = Mathf.Max(distance, across / (tanHorizontal * .80f) - depth, height / (tanVertical * .62f) - depth);
+            }
+            distance = Mathf.Min(distance, 1.6f);
+            // Lower the camera slightly so the posts sit above the coach line.
+            view.SetPositionAndRotation(centre - rotation * Vector3.forward * distance - up * distance * tanVertical * .16f, rotation);
+            return view;
+        }
+
+        internal void PlayScrape()
+        {
+            if (audioSource != null && scrape != null) audioSource.PlayOneShot(scrape, .35f);
         }
 
         internal void OpenWorkbook()

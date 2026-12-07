@@ -60,7 +60,23 @@ public sealed class SalLineDiagram : MaskableGraphic
         }
     }
 
-    static Color Colour(Ink ink) => ink switch
+    /// <summary>Chalk colours for the board (fixed, so the board looks the same in Light and Dark).</summary>
+    public bool Chalk;
+
+    Color Colour(Ink ink) => Chalk ? ChalkColour(ink) : ThemeColour(ink);
+
+    static Color ChalkColour(Ink ink) => ink switch
+    {
+        Ink.Accent => new Color(1f, .86f, .42f, 1f),
+        Ink.Muted => new Color(.70f, .78f, .74f, .9f),
+        Ink.Warning => new Color(1f, .62f, .62f, 1f),
+        Ink.Fill => new Color(1f, 1f, 1f, .16f),
+        Ink.Flame => new Color(1f, .60f, .25f, 1f),
+        Ink.Water => new Color(.55f, .78f, 1f, .55f),
+        _ => new Color(.95f, .95f, .91f, 1f)
+    };
+
+    static Color ThemeColour(Ink ink) => ink switch
     {
         Ink.Accent => SalTheme.Get(SalTheme.Role.Accent),
         Ink.Muted => SalTheme.Get(SalTheme.Role.Muted),

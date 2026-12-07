@@ -168,7 +168,7 @@ public partial class PracticalUIController
         smallHint.gameObject.SetActive(canShowView && viewOptionsOpen);
         RefreshBenchGuide();
         RefreshBenchNavigation();
-        RefreshActionZoom();RefreshViewJoystick();RefreshReadingsSheet();RefreshPrediction();RefreshThermometerInset();
+        RefreshActionZoom();RefreshViewJoystick();RefreshReadingsSheet();RefreshPrediction();
         zoomStrip.gameObject.SetActive(canShowView && viewOptionsOpen && session.cameraDirector.IsInspection);
         heatingRail.gameObject.SetActive(step=="heat"&&!PageVisible);
         shutdownControl.gameObject.SetActive(step=="shutdown"&&!session.preparation.shutdownConfirmed&&!PageVisible);
@@ -195,7 +195,7 @@ public partial class PracticalUIController
         else if(step=="pack")
             message="Packed "+session.preparation.packedHeightMm.ToString("0.#")+" mm · Target "+session.SampleTarget
                 +(session.HasLoosePowder? "\nLoose column: "+session.preparation.VisibleColumnMm.ToString("0.#")+" mm":"");
-        else if(session.steps.ShowHints&&step=="heat"&&Time.unscaledTime>messageUntil)
+        else if(session.steps.ShowHints&&step=="heat"&&!InHeatLesson&&Time.unscaledTime>messageUntil)
             message=s.bath>=s.settings.slowHeatingTemperature&&s.Rate>s.settings.excessiveRate?"Near melting: reduce heat to about "+s.settings.gentleRate.ToString("0.#")+" °C/min.":!s.RecentlyStirred?"Keep stirring while observing the sample.":"";
         else if(Time.unscaledTime>messageUntil)message="";
         notice.anchorMin=new Vector2(.012f,step=="pack"?.503f:.324f);

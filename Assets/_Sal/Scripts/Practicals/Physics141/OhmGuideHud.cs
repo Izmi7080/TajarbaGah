@@ -144,8 +144,19 @@ namespace VirtualLab.Physics141
         internal bool FadeHelp;
         bool fadedByProgress;
 
-        /// <summary>Teaching board (in-world, with a docked copy) that mirrors the current step.</summary>
+        /// <summary>Teaching board (in-world, with a docked copy). It carries the step, the checklist of all steps and
+        /// the "step done" line, so the screen keeps only the coach line.</summary>
         internal SalTeachingBoard Board;
+        /// <summary>Short names of every step, in order, for the board's checklist.</summary>
+        internal string[] StageNames;
+        /// <summary>What to remember from a finished step (shown on the board during the next step); null = last reason.</summary>
+        internal Func<int, string> Takeaway;
+        /// <summary>Optional left/right limits (0–1 of the safe width) for the coach line, e.g. between side button columns.</summary>
+        internal Vector2? CoachSpan;
+        /// <summary>Keeps circle labels while a lesson is being taught (no fading by progress).</summary>
+        internal bool KeepHelp;
+        bool boardSteps;
+        string stageReason;
         /// <summary>Picks the board's line diagram for a step heading.</summary>
         internal Func<string, Action<SalLineDiagram, float>> DiagramFor = SalStepDiagrams.ForOhm;
         /// <summary>Optional short labels for the touch and target circles; null = derived from the instruction.</summary>
@@ -195,7 +206,8 @@ namespace VirtualLab.Physics141
         internal void Show(bool visible)
         {
             card.gameObject.SetActive(visible);
-            badge.gameObject.SetActive(visible);
+            // HCI 2026-12 (feedback round 2): with a board, the step badge and its progress marks live on the board.
+            badge.gameObject.SetActive(visible && Board == null);
             ringLayer.gameObject.SetActive(visible);
             if (!visible) intro.gameObject.SetActive(false);
             Board?.SetHidden(!visible);
@@ -214,18 +226,33 @@ namespace VirtualLab.Physics141
         {
             if (detail.text != context || previousStage != stage) showWhy = false;
             inlineExplanation = showContext && context.Length > 0;
+            bool finished = stage == milestones.Length && total > 0 && done == total;
+            if (Board != null && !boardSteps && StageNames != null)
+            {
+                Board.SetSteps(StageNames);
+                boardSteps = true;
+            }
             if (stage != previousStage)
             {
                 flashUntil = Time.unscaledTime + .5f;
-                if (stage > 0) ShowIntro(stage, heading, stage > 1 && stage > previousStage);
+                // No pop-up between steps: the finished step is ticked on the board and what it taught stays written there.
+                if (Board == null && stage > 0) ShowIntro(stage, heading, stage > 1 && stage > previousStage);
+                else if (Board != null && stage > previousStage && previousStage > 0)
+                {
+                    string name = StageNames != null && previousStage <= StageNames.Length ? StageNames[previousStage - 1] : "";
+                    Board.ShowDone($"Step {previousStage} done · {name}", Takeaway?.Invoke(previousStage) ?? stageReason);
+                }
+                else if (Board != null && stage < previousStage) Board.ShowDone(null, null);
+                stageReason = null;
             }
+            if (context.Length > 0) stageReason = context;
             previousStage = stage;
             step.text = stage == 0 ? "PHYSICS 14.1" : $"Step {stage} of {milestones.Length}";
             // The coach line says what to do; the board shows the step, why it matters and a diagram of the action.
-            Board?.Present(stage == 0 ? heading : $"Step {stage} · {heading}",
-                !string.IsNullOrEmpty(BoardNote) ? BoardNote : context.Length > 0 ? context : instruction, DiagramFor(heading));
+            Board?.Present(stage, milestones.Length, heading,
+                !string.IsNullOrEmpty(BoardNote) ? BoardNote : context.Length > 0 ? context : instruction, DiagramFor(heading), finished);
             // After three of a repeated task (wires, readings), the circle labels and drag arrow step back; rings stay.
-            fadedByProgress = total >= 4 && done >= 3;
+            fadedByProgress = !KeepHelp && total >= 4 && done >= 3;
             title.text = heading;
             cue.text = instruction;
             detail.text = context;
@@ -293,7 +320,7 @@ namespace VirtualLab.Physics141
             cue.resizeTextMaxSize = SalAccess.Text(25);
             explanationRow.offsetMin = new Vector2(18, -(ExplanationHeight - 4));
             explanationRow.offsetMax = new Vector2(-18, -8);
-            float width = card.sizeDelta.x > 1 ? card.sizeDelta.x : Mathf.Min(980, safe.rect.width * .56f);
+            float width = card.sizeDelta.x > 1 ? card.sizeDelta.x : CoachWidth(safe.rect);
             card.sizeDelta = new Vector2(width, PromptHeight());
             if (card.anchoredPosition.y < 16) card.anchoredPosition = new Vector2(card.anchoredPosition.x, 16);
         }
@@ -319,8 +346,8 @@ namespace VirtualLab.Physics141
             }
             UpdateRingLabels();
             UpdateIntro();
-            if (!badge.gameObject.activeInHierarchy || !card.gameObject.activeInHierarchy) return;
-            if (previousStage > 0 && milestones[previousStage - 1].color != Done)
+            if (!card.gameObject.activeInHierarchy) return;
+            if (badge.gameObject.activeInHierarchy && previousStage > 0 && milestones[previousStage - 1].color != Done)
             {
                 float flash = Mathf.Clamp01((flashUntil - Time.unscaledTime) / .5f);
                 milestones[previousStage - 1].color = Color.Lerp(Current, Done, flash * .7f);
@@ -341,6 +368,30 @@ namespace VirtualLab.Physics141
         {
             var screen = camera.WorldToScreenPoint(world);
             if (promptDock != null && !camera.pixelRect.Contains(screen)) return;
+            RingAt(index, screen, diameter, destination, draw);
+        }
+
+        /// <summary>A ring around an on-screen control (e.g. the Heat button), so screen buttons are taught like apparatus.</summary>
+        internal void RingOnScreen(int index, RectTransform control, float diameter, bool destination = false)
+        {
+            if (control == null || !control.gameObject.activeInHierarchy) return;
+            // Drawn above the screen buttons and pop-ups it points at.
+            if (ringLayer.GetSiblingIndex() != ringLayer.parent.childCount - 1) ringLayer.SetAsLastSibling();
+            var centre = control.TransformPoint(control.rect.center);
+            RingAt(index, (Vector3)RectTransformUtility.WorldToScreenPoint(null, centre) + Vector3.forward, diameter, destination, true);
+            // Blue reads against the light buttons; the label still says Tap or Drag.
+            rings[index].color = Mint;
+            // The label goes beside the control (towards the screen centre) so it never hides the control's own text.
+            if (index < 2 && (visibleRings & 1 << index) != 0)
+            {
+                var point = rings[index].rectTransform.anchoredPosition;
+                float side = point.x > safe.rect.center.x ? -1 : 1;
+                labelAt[index] = point + new Vector2(side * (diameter * .5f + 56), 0);
+            }
+        }
+
+        void RingAt(int index, Vector3 screen, float diameter, bool destination, bool draw)
+        {
             if (!Project(screen, out var point) || !safe.rect.Contains(point)) return;
             if (!hasFocus || index == 0)
             {
@@ -402,11 +453,12 @@ namespace VirtualLab.Physics141
         {
             var area = safe.rect;
             if (area.width <= 0 || area.height <= 0) return;
-            float width = Mathf.Min(980, area.width * .56f);
+            float width = CoachWidth(area);
             float height = PromptHeight();
             var preferred = new Vector2(area.center.x, area.yMin);
             float minX = area.xMin + 20 + width * .5f;
             float maxX = area.xMax - 20 - width * .5f;
+            if (CoachSpan is Vector2 span) minX = maxX = preferred.x = area.xMin + area.width * (span.x + span.y) * .5f;
             float minY = area.yMin + 16 + height * .5f;
             float maxY = minY + Mathf.Min(140, area.height * .14f);
             if (atBench)
@@ -439,6 +491,8 @@ namespace VirtualLab.Physics141
             // The card is anchored at the bottom centre of the safe area with a bottom-centre pivot.
             card.anchoredPosition = new Vector2(best.x - area.center.x, best.y - height * .5f - area.yMin);
         }
+
+        float CoachWidth(Rect area) => CoachSpan is Vector2 span ? area.width * (span.y - span.x) : Mathf.Min(980, area.width * .56f);
 
         float PromptHeight() => CoachHeight + (explanationRow.gameObject.activeSelf ? ExplanationHeight : 0);
 

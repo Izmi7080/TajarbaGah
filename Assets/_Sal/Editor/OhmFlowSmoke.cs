@@ -245,6 +245,9 @@ public static class OhmFlowSmoke
             var tray = Bench().Overview.parent.Find("Lead preparation tray");
             Drag(tray.Find("Probe grip").position, tray.Find("Sandpaper").position);
         });
+        if (useGuide) Add(() => ScreenCapture.CaptureScreenshot("Logs/SalValidation/Physics141CleaningReview.png"));
+        // Feedback round 2: the rub is shown slowly in a close-up; the step moves on only after it finishes.
+        Add(() => { if (!Wiring().Prepared) throw new Loading(); });
         foreach (var terminal in new[] { Terminal.WireLeft, Terminal.WireRight })
         {
             Add(() =>
@@ -314,6 +317,8 @@ public static class OhmFlowSmoke
             var terminals = new[] { route.from, route.to };
             foreach (var terminal in terminals)
                 Add(() => { if (Cap(terminal) is Transform cap) Tap(cap.position); });
+            if (useGuide && (index == 0 || index == 4))
+                Add(() => ScreenCapture.CaptureScreenshot($"Logs/SalValidation/Physics141WireCloseup{index}.png"));
             Add(() =>
             {
                 Need(Find<Text>("Task count").text == $"{index} of 7 wires", "Wiring progress is wrong");
@@ -677,7 +682,8 @@ public static class OhmFlowSmoke
         CheckPromptClear(pointer.position);
         var target = Front(pointer);
         Need(target && target == Wiring().gameObject,
-            $"Bench point {pointer.position} is covered by '{target?.name}' (screen {Screen.width}×{Screen.height}, safe area {Screen.safeArea}).");
+            $"Bench point {pointer.position} is covered by '{target?.name}' (screen {Screen.width}×{Screen.height}, safe area {Screen.safeArea}, " +
+            $"wiring active {Wiring(FindObjectsInactive.Include).gameObject.activeInHierarchy}, rig busy {Bench().Rig.IsTransitioning}, z {camera.WorldToScreenPoint(from).z:0.00}, task '{Find<Text>("Current instruction")?.text}').");
         ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerDownHandler);
         if (drag)
         {

@@ -114,6 +114,7 @@ namespace VirtualLab.Physics141
             var tackFace = PracticalUIController.CircleSprite();
             PaperButton(OhmUi.Button(sheet, "Close diagram", .805f, .885f, .953f, .964f, () => { CancelDrag(); closed(); }), Neutral, Ink);
             board = OhmUi.Rect(sheet, "Diagram work area", .038f, .295f, .692f, .855f);
+            boardInput = board.gameObject.AddComponent<CanvasGroup>();
             OhmUi.Paint(board, GraphPaper, false);
             var grid = OhmUi.Rect(board, "Workbook grid", 0, 0, 1, 1).gameObject.AddComponent<OhmDiagramPaper>();
             grid.color = Rule;
@@ -235,7 +236,20 @@ namespace VirtualLab.Physics141
             label.alignment = TextAnchor.MiddleLeft;
         }
 
-        internal void Show() { panel.gameObject.SetActive(true); panel.SetAsLastSibling(); Refresh(); }
+        internal void Show() => Show(false);
+
+        /// <summary>HCI 2026-12 (feedback round 2): view only = the finished diagram, to check while wiring; it cannot be changed.</summary>
+        internal void Show(bool viewOnly)
+        {
+            this.viewOnly = viewOnly;
+            boardInput.interactable = boardInput.blocksRaycasts = !viewOnly;
+            panel.gameObject.SetActive(true);
+            panel.SetAsLastSibling();
+            Refresh();
+        }
+
+        bool viewOnly;
+        CanvasGroup boardInput;
         internal void Hide() { CancelDrag(); HideHint(); selected = null; panel.gameObject.SetActive(false); }
         internal void Restore(int tilesMask, IEnumerable<Lead> saved)
         {
@@ -467,6 +481,14 @@ namespace VirtualLab.Physics141
                 reason.text = "Use the main loop to measure current. Put the voltmeter across the points you want to compare.";
                 message.text = selected.HasValue ? "Tap the second terminal." : "Tap two terminals or drag between them to draw a wire.";
             }
+            if (viewOnly)
+            {
+                undo.gameObject.SetActive(false);
+                hint.gameObject.SetActive(false);
+                heading.text = "Your circuit diagram";
+                message.text = "Compare it with the bench. Close it to carry on.";
+            }
+            else undo.gameObject.SetActive(true);
         }
 
         int TileCount()

@@ -208,3 +208,19 @@ Trial 2 offered straight away (coach line, readings sheet button, workbook butto
 tour can be skipped, and each item is introduced on the board when first used if the tour was skipped.
 **Checks (Editor Play Mode):** Ohm full flow PASS (16:9); chemistry full experience 441/441 (16:9); chemistry bench
 136/136 at 16:9, 20:9 and 4:3; screenshots in Light and Dark at 16:9, 20:9, 4:3. Ohm full flow also PASS at 4:3 and 20:9. Not run: real phone (APK), novice sessions.
+
+## Feedback round 2 (2026-12-07)
+
+User feedback from the full-project APK test, and what changed:
+
+| Feedback | Change |
+|---|---|
+| 14.1: everything close together; hard to move a lead end with larger fingers | Guided: the camera moves in on the two posts of each lead (`OhmBench.WireView`), so posts are several times larger. Both modes: while a lead is held, its end jumps to the nearest post within 10% of screen height and that post is circled with "Let go to connect" (`OhmWiring.HoverTarget`); release connects there. Tap area 3.8% → 5%, drop area 5.2% → 7.5%, guided capture 7% → 10%. |
+| Lead cleaning too fast, hidden, runs in the background as the next step starts | Top-down close-up of the tray (`CleanView`). The learner rubs the tip back and forth (4 rubs counted, tip turns from dull to shiny, scrape sound); releasing on the paper finishes the rubs slowly (0.55 s each). The shiny tip is held for 1.4 s before the step moves on. |
+| Completion pop-up between steps; little is retained | No pop-up. The board is now a wall chalkboard (wood frame, ledge, chalk) with a checklist of all steps (done / current / to come) and a "Step N done · name" line plus what to remember, which stays up during the next step. The screen step badge was removed; the docked copy shows the step, progress dots, diagram and the done line. Both practicals. |
+| Circuit diagram should be available again and again | "Circuit diagram" button beside the menu once the diagram is complete; opens view-only (no undo/edits). |
+| Chemistry: say where the heat control is and to what temperature | Guided heating lesson (`PracticalHeatLessonUI`): open Heat (bottom right), set 4 °C/min, hold Stir and heat until the thermometer reads 75 °C, then slow to 1 °C/min. Each screen control is circled in blue with a Tap/Drag label beside it. |
+| No separate thermometer close-up | Live thermometer inset removed. |
+| Teach the zoom/view options explicitly, slowly | First trial: Thermometer view → View → + → − → View pad → Sample → Bench, one action at a time, with a reason for each; parts 2–6 can be skipped with Next. Trial 2 repeats only the heating part. Assessment unchanged. |
+
+Checks run in the Editor (Play Mode): Physics 14.1 complete flow PASS at 16:9, 20:9 and 4:3; 14.1 bench PASS; chemistry full experience 441/441; chemistry bench and tap 136/136. Test edits: wait for the slower lead cleaning; "Why?" is optional during the heating lesson (reason shown inline); wait up to 10 frames for the refill button (was intermittently checked one frame early). Not verified: phone/APK, real fingers on a phone, novice users.

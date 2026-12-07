@@ -207,7 +207,8 @@ public static class NaphthaleneUsabilityValidation
         Check(!refill.gameObject.activeInHierarchy,"The bench hides the refill action until the beaker is selected");
         app.Focus("Immersion");wait=Settle(app);while(wait.MoveNext())yield return wait.Current;
         TapWorld(app,app.Beaker.position+Vector3.up*.06f);
-        yield return null;
+        // The context buttons are placed in the UI's Update, which can run before or after this check in a frame.
+        for(int frame=0;frame<10&&!(refill.isActiveAndEnabled&&refill.interactable);frame++)yield return null;
         Check(refill.isActiveAndEnabled&&refill.interactable,"Tapping the beaker reveals its refill action");
         refill.onClick.Invoke();Check(app.At("water")&&app.preparation.waterReturnStep=="seal"&&app.preparation.tripod&&app.preparation.gauze,"Refill returns to water without discarding assembly");
         wait=Settle(app);while(wait.MoveNext())yield return wait.Current;
@@ -248,7 +249,8 @@ public static class NaphthaleneUsabilityValidation
         app.Focus("Thermometer");wait=Settle(app);while(wait.MoveNext())yield return wait.Current;
         var heatButton=app.ui.CanvasRoot.GetComponentsInChildren<Button>().Single(b=>b.name=="Heat");
         heatButton.onClick.Invoke();yield return null;
-        app.ui.CanvasRoot.GetComponentsInChildren<Button>().Single(b=>b.name=="Why?").onClick.Invoke();yield return null;
+        // Feedback round 2: in Guided the heating lesson shows its reason inline, so Why? only appears in other states.
+        app.ui.CanvasRoot.GetComponentsInChildren<Button>().FirstOrDefault(b=>b.name=="Why?")?.onClick.Invoke();yield return null;
         Check(app.ui.CanvasRoot.GetComponentsInChildren<RectTransform>().Any(r=>r.name=="Notice"),"Heating status is visible for the overlap check");
         CheckBenchUI(app,"Heating with thermometer, heat slider and Why expanded");
         Shot(app,"ChemistryClearThermometer");

@@ -190,7 +190,7 @@ public partial class PracticalUIController : MonoBehaviour
         firstTexture=secondTexture=null;if(firstScale!=null)firstScale.texture=null;if(secondScale!=null)secondScale.texture=null;
         RefreshCapturedNumbers();
     }
-    void OnDestroy(){ReleaseThermometerInset();ClearCaptures();if(CanvasRoot!=null)Destroy(CanvasRoot.gameObject);if(rounded!=null){Destroy(rounded.texture);Destroy(rounded);}if(circleSprite!=null){Destroy(circleSprite.texture);Destroy(circleSprite);}foreach(var sprite in emojiSprites.Values){Destroy(sprite.texture);Destroy(sprite);}emojiSprites.Clear();}
+    void OnDestroy(){ClearCaptures();if(CanvasRoot!=null)Destroy(CanvasRoot.gameObject);if(rounded!=null){Destroy(rounded.texture);Destroy(rounded);}if(circleSprite!=null){Destroy(circleSprite.texture);Destroy(circleSprite);}foreach(var sprite in emojiSprites.Values){Destroy(sprite.texture);Destroy(sprite);}emojiSprites.Clear();}
     public void BeginPractical(){session.Begin(PracticalMode.Guided);}
     public void PerformAction(){session.Action();}
     RectTransform Rect(string name,Transform parent,Vector2 min,Vector2 max)

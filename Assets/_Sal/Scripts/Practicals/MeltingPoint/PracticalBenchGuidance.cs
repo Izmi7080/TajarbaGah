@@ -80,7 +80,7 @@ public partial class NaphthalenePracticalSession
                 case "immerse":return !preparation.clamped?"Drag the highlighted thermometer to the blue circle on the clamp."
                     : "Slide the bulb and sample below water. Keep them clear of the glass. Tap Confirm.";
                 case "ignite":return IsBoiling?"Tap Power on beside the electric bath heater. Start gently; do not apply a flame to the solvent.":"Tap Light beside the burner. A blue flame heats the water bath.";
-                case "heat":return !preparation.stirrer?"The glass stirrer is beside the bath. Drag it into the beaker. Then hold Stir while observing.":IsBoiling?"Keep stirring. Zoom into the fusion tube and record when a continuous bubble stream begins. Inspect the thermometer as needed.":MeltingInstruction();
+                case "heat":return !preparation.stirrer?"The glass stirrer is beside the bath. Drag it into the beaker. Then hold Stir while observing.":IsBoiling?"Keep stirring. Tap Fusion tube and watch. Tap Continuous bubbles when bubbles stream out without stopping. Heat is the orange button at the bottom right.":MeltingInstruction();
                 case "shutdown":return "Tap Switch off beside the heat source before writing up your readings.";
                 default:return "Open Readings to compare your captures. Complete the workbook and repeat using a fresh sample.";
             }
@@ -117,7 +117,7 @@ public partial class NaphthalenePracticalSession
             return inspectedFirstLiquid==Simulation.onset
                 ? "Keep watching the sample. Mark Fully liquid when no solid grains remain."
                 : "Keep stirring. Tap Thermometer to check the scale, then return to Sample.";
-        return "Keep stirring. Check the Thermometer and lower the heat near "+Simulation.settings.slowHeatingTemperature.ToString("0")+" °C. Watch the sample and mark First liquid when it looks wet.";
+        return "Keep stirring at "+Simulation.settings.gentleRate.ToString("0.#")+" °C/min. Watch the sample. Tap First liquid when you see the first drop of liquid.";
     }
     string PackingInstruction()
     {

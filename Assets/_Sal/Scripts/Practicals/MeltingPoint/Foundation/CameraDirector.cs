@@ -33,6 +33,8 @@ public class CameraDirector : MonoBehaviour
     readonly Dictionary<string,float> zooms=new Dictionary<string,float>();
     readonly Dictionary<string,Vector3> inspectionTargets=new Dictionary<string,Vector3>();
     public float ZoomFactor { get { return CurrentAnchorName!=null&&zooms.ContainsKey(CurrentAnchorName)?zooms[CurrentAnchorName]:1f; } }
+    /// <summary>How far the View pad has turned the current shot (degrees), for teaching the pad.</summary>
+    public Vector2 ViewAngle { get { return CurrentAnchorName!=null&&viewAngles.ContainsKey(CurrentAnchorName)?viewAngles[CurrentAnchorName]:Vector2.zero; } }
     public bool IsInspection { get { return CurrentAnchorName!=null&&CurrentAnchorName!="Overview"; } }
     public void SetInspectionTarget(string name,Vector3 target){inspectionTargets[name]=target;}
     public void ResetShot(string name){zooms.Remove(name);viewAngles.Remove(name);StopView();}
