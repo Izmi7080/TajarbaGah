@@ -11,6 +11,7 @@ Physics 14.2 is kept out of this project for now (integration-ready copy: `fyp/P
 - `PRACTICAL_ISSUES.md` (chemistry backlog, 19 Oct) and the agreed list from the 14.2 planning (workbook auto-fill, 2 d.p., labelled icons, larger framing; chemistry sample and thermometer side by side, fewer controls, no re-entry of captured temperatures).
 - Review of 29 Unity captures of both practicals (Nov–Dec) and a current capture in the integrated project.
 - Team guide rules (back button, 16:9 / 20:9 / 4:3, no shared-file edits).
+- Saleha's feedback (7 Dec, 2nd): pastel colours look childish; Guided must **teach without stopping** the experiment — no pop-up predict cards or quizzes in Guided; quiz-type questions belong only in Assessment.
 - Saleha's feedback (7 Dec): the UI is not pretty — colours are dull and blend into the background; panels should always have rounded corners and a fresher palette; instructions need a better display; apparatus is too close together and looks poor when wires are in focus; on the phone the finger covers the whole post, so you can't see where you are dragging a wire.
 
 ## What the review found
@@ -42,7 +43,8 @@ Physics 14.2 is kept out of this project for now (integration-ready copy: `fyp/P
 
 ## Principles for every change
 
-- **Predict → observe → explain** at the moments that matter, using the learner's own bench.
+- **Guided teaches, never interrupts:** explanations appear alongside the action (labels on the apparatus, a one-line narration, notes written into the notebook as readings are taken). No pop-up questions in Guided.
+- **Assessment asks:** prediction and viva-style questions, using the learner's own readings, live only in Assessment (and its end-of-practical viva).
 - **Show consequences, then help.** Guided offers "Show me the fix"; Assessment lets them find it.
 - **Fade the help.** Full guidance the first time, hints on request after that.
 - **The learner reads the instruments.**
@@ -67,7 +69,9 @@ Each phase ends with Unity checks (16:9, 20:9, 4:3; Guided and Assessment; leave
 
 ### Phase 2 — New look and one instruction system (both)
 **Visual style (shared by both practicals, one style file)**
-- A fresher palette with clear meaning: light, near-white cards with dark text for reading; one bright accent (teal-green) for "do this"; amber for "careful"; coral for "mistake"; violet for "think / predict". Every colour is paired with an icon or word.
+- **Chosen 7 Dec: Instrument graphite.** Dark, slightly see-through graphite panels (about #16191D at 94 %, 1 px #444441 edge), off-white text (#F1EFE8), digital-style numbers for readings.
+- **Accent: ice blue #85B7EB** for "do this" (target rings, step number, label edge). Amber only for caution, muted red only for mistakes. No pastel fills; every colour paired with an icon or word.
+- **Buttons:** dark rounded pills with icon + word (e.g. "Study", "Pause"), same style everywhere.
 - Rounded corners everywhere (one radius for panels, one for buttons), soft shadow so panels lift off the 3D scene, never blend into it.
 - Contrast checked (text at least 4.5:1 against its panel); larger type; consistent spacing.
 - Approved on a mock-up before it is applied in Unity.
@@ -79,6 +83,7 @@ Each phase ends with Unity checks (16:9, 20:9, 4:3; Guided and Assessment; leave
 - Chemistry: replace the left stack and right column with this layout and a context bar that shows only the controls for the current step (e.g. during heating: Stir (hold), Heat, Mark observation).
 
 ### Phase 3 — Learning, not motions (both)
+*Revised 7 Dec: in Guided the "Predict" examples below become narrated explanations shown while the learner acts (e.g. "Sliding right adds wire, so the current falls — watch the ammeter"); the questions themselves move to Assessment.*
 **14.1 examples**
 - *Predict:* before the first reading — "If you double the voltage, what happens to the current?" Before moving the rheostat — "Sliding right adds wire to the circuit. Will the ammeter go up or down?"
 - *Consequence:* ammeter wired across the nichrome → reading spikes and the meter beeps "overload"; voltmeter in series → current near zero; key left closed → wire visibly warms and the readings drift; dial on AC → reads nonsense.
@@ -122,3 +127,84 @@ Each phase ends with Unity checks (16:9, 20:9, 4:3; Guided and Assessment; leave
 
 ## What stays the same
 Punjab method, numbers and two-trial rule; Assessment scoring; save files (old saves keep loading or are migrated); the existing visual style; integration hooks marked `INTEGRATION (Tajarbagah)`; nothing outside `Assets/_Sal`.
+
+## Progress log
+
+### 7 Dec 2026 — Phase 0 done, Phase 1 mostly done, style prototype
+**Files (all in `Assets/_Sal`):**
+- New `Editor/` (Editor-only `VirtualLab.Sal.Editor`): `OhmBenchSmoke`, `OhmFlowSmoke`, `NaphthaleneUsabilityValidation` (+ its `Snapshot`), `AllPracticalValidation` — ported from the stand-alone project; open scenes directly, return through `MainMenu_Azm`, wait for the app's scene fade, write to `Logs/SalValidation` (not committed). `SalGameViewSize` selects 16:9 / 20:9 / 4:3 and makes Play render in the Game view (the Device Simulator had been squashing captures to 2658×960).
+- `PracticalUiStyle.Navigation`: graphite top bar with rounded icon + word buttons; hidden buttons collapse. New `TopBarReserve` keeps the 3D view below the bar. Graphite panel/button helpers.
+- Back button: `OhmBench.Back()` and `NaphthalenePracticalSession.Back()` (close page → leave close-up → pause; pause has Resume and a saved exit). Ohm pause page gained "Leave practical (saved)". `TajarbagahBackButton` calls them.
+- Prototype: `OhmGuideHud` (instruction box, step badge, rings — shared by both practicals) in graphite + ice blue; ring meaning white = touch here, ice blue = put it here; "mint circle" wording changed to "blue circle" (Ohm and chemistry).
+
+**Checks (Unity 6000.3.24f1, Game view, integrated project):**
+| Check | Result |
+|---|---|
+| Baseline before changes | Ohm flow PASS at 16:9, 20:9, 4:3; chemistry full 441/441 at 16:9; chemistry bench 136/136 at 20:9 and 4:3 |
+| Ohm bench check | PASS |
+| Ohm full flow after top bar + prototype (16:9) | PASS |
+| Chemistry bench after top bar (16:9) | PASS 136/136 on rerun. One earlier run stopped at "Empty lets students recover from overfilling" (button not yet shown that frame); not reproduced — watch for it. The rule "lab renders across the full display" was updated to "below the top bar". |
+| Back button, Ohm (manual in Play) | Bench → Pause (Leave shown) → Resume; closes Procedure; close-up → bench overview |
+| Back button, chemistry (manual in Play) | Closes Study; pauses (time scale 0) and resumes; closes Workbook |
+| Phone | Not run |
+
+**Left in Phase 1:** 4:3 close-ups crop the plug key / nichrome board (moved to Phase 6 bench layout); calculator prefab font (prefab not used at runtime). **Next:** Saleha's verdict on the prototype, then Phase 2 roll-out (all buttons and panels, chemistry right-hand controls, 3D green placement ghosts → ice blue with matching wording).
+
+### 7 Dec 2026 — Design decisions (Saleha, after the prototype)
+Feedback on the prototype: the two practicals and their screens (start screen, Study/Workbook pages, bench) use completely different styles; the instruction panels overload students, who skip them; the dark top strip is not good.
+
+Chosen:
+- **Instructions:** A one-line coach at the bottom **plus** B short labels on the apparatus, with a highlight or pointer arrow on the apparatus in use. No instruction box. "Why?" on demand (ⓘ on the line).
+- **Placing apparatus:** bring the object near its place; when it enters the trigger area it is taken over and an animation places / moves it into position (no exact dropping needed).
+- **Steps:** automatic within a stage (short tick confirmation); a ~2-second stage intro (name + one-line reason) between stages, then it shrinks into the progress bar. Nothing pauses the experiment.
+- **Top bar:** removed. One round menu button in the corner (Study, Workbook, Pause, All practicals, Appearance). Slim progress bar at the top.
+- **Theme:** one style for every screen of both practicals, offered in **Light** (white frosted cards, deep-blue accent) and **Dark** (graphite cards, ice-blue accent); the student chooses in the menu (saved under a `Sal.` key; default Light). Respect the app's existing settings: Reduce motion (placement animations become instant) and Large text.
+- **Teaching board (added 7 Dec):** an in-world board on the lab's back wall, always in view in the bench view with the apparatus in front of it, showing the current stage's instruction and a **2D line diagram** animating the step (textbook style, drawn once per stage, light on phones). If it looks too cluttered in Unity, fall back to an on-screen board that opens at each stage start and then docks as a small thumbnail (tap to replay). In close-ups, where the wall is out of view, the docked thumbnail is shown.
+- **Camera (added 7 Dec), both practicals:** square to the bench (no yaw offset; chemistry Step 1 view was 2.5° off), gentler downward angle (about 15–20°) for bench views, slightly further back with a narrower view so verticals stay upright; steep angles only for top-down close-ups (e.g. mortar). Diagnosis: no camera roll in the scene; the "tilt" came from the 2.5° yaw plus a 26.5° pitch from about 0.9 m with a 44° field of view.
+
+**Build order (revised):** 1) shared style kit (Light/Dark, menu button, progress bar) → 2) start screens and pages → 3) camera rules → 4) teaching board with 2D diagrams + coach line + apparatus labels/arrows + stage intros (remove old instruction box) → 5) trigger-area placement with animation → 6) full checks, both themes, test APK.
+
+### 7 Dec — Step 1 (shared style kit) done
+- Added `SalTheme` (Light/Dark palettes, saved in PlayerPrefs `Sal.Appearance`, Light default) and `SalThemed` (live recolour on switch).
+- `PracticalUiStyle.Navigation` is now one round menu button (top right) opening a card: the practical's pages, All practicals, Pause, and "Dark mode: on/off". Tap outside closes it. Item names unchanged (`CornerNavigation/<name>`).
+- Removed the dark top strip and `TopBarReserve`; the camera uses the full screen again.
+- Step badge + progress marks, coach card, Why button and the chemistry View button follow the theme. Menu icons are tinted in the theme's ink.
+- Tests open the menu before clicking a menu item; the chemistry "Empty" step now waits for the button (was flaky).
+- Checks (Editor, Play Mode): Ohm full flow PASS (Light 16:9, Dark 20:9); chemistry bench 136/136 PASS (Light and Dark, 16:9).
+- Not yet done: 4:3 runs, device/APK check, the other chemistry buttons (Use sample, heating) still old teal — moved to step 2 with the pages.
+
+### 7 Dec — Step 2 (start screens and pages) done
+- `SalTheme` gained Sheet, Inset, Page, Highlight and Warning roles, and `SalThemeRoot`: switching Light/Dark recolours every open screen live.
+- Shared colours now come from the theme: `PracticalUiStyle` (Panel, Document, ButtonFace, Selected, Entry, EntryHighlight, Ink), `OhmSheet` (Paper, Note, Neutral, Rule, Accent, Ink) and the chemistry Navy/Teal/White.
+- Pages (Study, Workbook, Readings, Ohm workbook, circuit diagram, procedure, quiz, pause, results, start screens): pinned cream paper on brown board → one rounded sheet with a thin edge; no pins, no glass sheen.
+- Buttons: quiet grey by default; main action (Begin guided, Resume, Start at the bench, Assign result, Continue, Submit) and the selected tab/view in accent blue. Bench actions (Use sample, Confirm…) are accent; Light/Heat/Switch off keep a flame orange with white text.
+- Circuit diagram: main loop = ink, voltage branch = accent, "start here" = amber.
+- Checks (Editor Play Mode, 16:9): Ohm full flow PASS in Light and Dark; chemistry full experience 441/441 PASS (Light); live switch Light→Dark on the chemistry start screen and Study page checked by screenshot.
+- Open: Results page layout (still a long text list), "green destinations" wording and green ghosts, 4:3 and device check.
+
+### 7 Dec — Steps 3–6 and Phases 3–7
+**Step 3 · Camera rules.** All chemistry shots square to the bench (no yaw, no roll). Bench-wide shots: camera 22° above the
+work, looking down a gentle 15° (`CameraDirector.Square/Lift/SameWidth`), narrower lens from further back; top-down
+close-ups (mortar, capillary) stay steep. Ohm bench: 18°, 40° lens, square, 12% closer (Phase 6). Reduce motion = no glides.
+**Step 4 · One instruction system (Phase 2).** Badge = step + fixed goal line + progress; coach line at the bottom (one
+action, "i" for why, the step's action button); short verb labels on the touch/target circles; 2-second stage intro
+with a tick for the finished stage; teaching board on the back wall (title, why/think note, animated 2D line diagram per
+step, `SalStepDiagrams`), drawn only when readable, otherwise a docked copy under the badge. Old instruction box removed.
+**Step 5 · Placement.** Guided: bringing an item near its outline hands over and it settles with a lift-and-set animation
+(chemistry `DragController.CaptureZone`; Ohm leads seat on the highlighted post). Assessment keeps precise drops.
+Outlines are ice blue; "green destinations" wording replaced.
+**Phase 3 · Learning.** Ohm checks are asked in Assessment only (10, incl. a prediction before the first reading);
+Guided shows them on the board ("Predict:", "You saw it:", "Think:"). Wrong Guided leads explain the consequence
+(ammeter across the wire → supply trips; voltmeter in the loop → no current; + to − → short). Chemistry: Guided board
+asks for a prediction at heating and shows what was seen; Assessment shows a prediction card beside the bench (does not
+stop heating) and the result page compares it. Help fades: after 3 of a repeated task (and in Trial 2) labels and arrows
+step back; rings stay.
+**Phase 4 · Readings and results.** Chemistry readings typed once (readings sheet); the workbook shows them read-only.
+Result page opens with a visual summary (point in large type, verdict against the expected range, temperature strip
+with each trial over the expected band, the key technique line). Ohm calculator results to 2 dp (mean 15.07).
+**Phase 5 · Chemistry bench.** Live thermometer close-up beside the sample during heating (student reads the scale);
+Trial 2 offered straight away (coach line, readings sheet button, workbook button) once both readings are in.
+**Phase 6 · Ohm bench.** Closer framing, larger post/socket touch areas (tap 3.8%, drop 5.2% of screen height), Step 1
+tour can be skipped, and each item is introduced on the board when first used if the tour was skipped.
+**Checks (Editor Play Mode):** Ohm full flow PASS (16:9); chemistry full experience 441/441 (16:9); chemistry bench
+136/136 at 16:9, 20:9 and 4:3; screenshots in Light and Dark at 16:9, 20:9, 4:3. Ohm full flow also PASS at 4:3 and 20:9. Not run: real phone (APK), novice sessions.

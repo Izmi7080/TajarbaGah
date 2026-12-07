@@ -134,6 +134,19 @@ public class DragController : MonoBehaviour
     {
         if(TryDragTarget(position,out var target))
             held.transform.position=Vector3.Lerp(held.transform.position,target,1f-Mathf.Exp(-followSpeed*Time.deltaTime));
+        if(held!=null&&CaptureZone(target)!=null){pointer=position;Drop(position);}
+    }
+
+    // HCI 2026-12 (step 5): in Guided, bringing an item near its outline is enough. The destination takes over and
+    // an animation settles the item into place, so a finger never has to land it precisely. Assessment keeps the drop.
+    SnapZone CaptureZone(Vector3 aim)
+    {
+        if(held==null||held.movement==DragMovement.Vertical||StepController.Instance==null||!StepController.Instance.ShowHints)return null;
+        var session=GetComponent<NaphthalenePracticalSession>();
+        if(session==null||!session.AllowsCapture(held))return null;
+        foreach(var zone in SnapZone.All)
+            if(zone.Accepts(held)&&zone.Distance(aim)<=zone.snapRadius*.75f)return zone;
+        return null;
     }
     bool TryDragTarget(Vector2 position,out Vector3 target)
     {

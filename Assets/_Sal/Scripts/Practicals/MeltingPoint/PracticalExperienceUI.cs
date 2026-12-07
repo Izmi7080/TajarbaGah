@@ -35,6 +35,7 @@ public partial class PracticalUIController
         BuildBenchGuide();
         BuildCornerNavigation();
         viewOptions=Button(run,"View",new Vector2(.025f,.045f),new Vector2(.105f,.108f),()=>viewOptionsOpen=!viewOptionsOpen,21);
+        PracticalUiStyle.ThemeButton(viewOptions,false); // HCI 2026-12: shared style kit (Light/Dark)
         smallHint=Card("View options",run,new Vector2(.012f,.112f),new Vector2(BenchLeft-.012f,.188f),PracticalUiStyle.Document);
         notice=Card("Notice",run,new Vector2(.012f,.324f),new Vector2(BenchLeft-.012f,.386f),Navy);
         toast=Label(notice,"",new Vector2(.035f,.04f),new Vector2(.965f,.96f),20);
@@ -45,7 +46,7 @@ public partial class PracticalUIController
     }
     Button AddContext(string label,Func<bool> visible,UnityEngine.Events.UnityAction callback,Func<bool> enabled=null)
     {
-        var button=Button(run,label,Vector2.zero,Vector2.zero,callback,22);
+        var button=PracticalUiStyle.Primary(Button(run,label,Vector2.zero,Vector2.zero,callback,22));
         context.Add(new ContextControl{button=button,visible=visible,enabled=enabled??(()=>session.CanChangeView)});
         return button;
     }
@@ -77,8 +78,7 @@ public partial class PracticalUIController
             session.EmptyCapillary();
         }));
         AddContext("Confirm",()=>session.At("immerse")&&session.preparation.clamped&&!session.preparation.immersed,()=>session.Action(),()=>session.CanInteract);
-        AddContext(session.IsBoiling?"Power on":"Light",()=>session.At("ignite")&&!session.Simulation.lit,()=>session.Action(),()=>session.CanInteract)
-            .GetComponent<Image>().color=new Color(.78f,.40f,.10f,.76f);
+        Flame(AddContext(session.IsBoiling?"Power on":"Light",()=>session.At("ignite")&&!session.Simulation.lit,()=>session.Action(),()=>session.CanInteract));
         AddContext("Hold Grind",()=>session.At("grind")&&session.preparation.pestle&&session.preparation.grind<session.GrindingTarget,
             ()=>{},()=>session.CanUseTool).gameObject.AddComponent<PracticalHoldControl>().session=session;
     }
@@ -127,11 +127,13 @@ public partial class PracticalUIController
         packingOptionsOpen=false;
         packingOptionsLabel.text="Options";
     }
+    // Flame and heater controls keep a warm orange in both themes, with white text.
+    static readonly Color FlameColour=new Color(.80f,.38f,.08f,.94f);
+    static Button Flame(Button button){button.GetComponent<Image>().color=FlameColour;foreach(var t in button.GetComponentsInChildren<Text>(true))t.color=Color.white;return button;}
     static void StyleSecondaryAction(Button button)
     {
+        PracticalUiStyle.Select(button,false);
         button.GetComponent<Image>().color=PracticalUiStyle.Panel;
-        var sheen=button.transform.Find("Glass highlight");
-        if(sheen!=null)sheen.gameObject.SetActive(false);
     }
     void BuildHeating()
     {
@@ -142,9 +144,9 @@ public partial class PracticalUIController
         markEnd=Button(heatingRail,"Fully liquid",new Vector2(0,.05f),new Vector2(1,.23f),()=>session.Mark(false),22);
         if(session.IsBoiling)liveReading=Label(heatingRail,"",new Vector2(0,.44f),new Vector2(1,.60f),24);
         inspectionHeat=Button(run,"Heat",new Vector2(BenchRight+.015f,.038f),new Vector2(.985f,.108f),()=>heatPopup.gameObject.SetActive(!heatPopup.gameObject.activeSelf),22);
-        inspectionHeat.GetComponent<Image>().color=new Color(.78f,.40f,.10f,.76f);
+        Flame(inspectionHeat);
         shutdownControl=Button(run,"Switch off",new Vector2(BenchRight+.015f,.038f),new Vector2(.985f,.108f),()=>session.Action(),22);
-        shutdownControl.GetComponent<Image>().color=inspectionHeat.GetComponent<Image>().color;
+        Flame(shutdownControl);
         stirring=Button(run,"Hold Stir",new Vector2(.012f,.478f),new Vector2(BenchLeft-.012f,.567f),()=>session.ToggleStirring(),23);
         stirring.gameObject.AddComponent<PracticalHoldControl>().session=session;
         stirMode=Button(run,"Hands-free: off",new Vector2(.012f,.392f),new Vector2(BenchLeft-.012f,.458f),()=>session.SetHandsFree(!session.HandsFreeStirring),20);
@@ -166,15 +168,15 @@ public partial class PracticalUIController
         smallHint.gameObject.SetActive(canShowView && viewOptionsOpen);
         RefreshBenchGuide();
         RefreshBenchNavigation();
-        RefreshActionZoom();RefreshViewJoystick();RefreshReadingsSheet();
+        RefreshActionZoom();RefreshViewJoystick();RefreshReadingsSheet();RefreshPrediction();RefreshThermometerInset();
         zoomStrip.gameObject.SetActive(canShowView && viewOptionsOpen && session.cameraDirector.IsInspection);
         heatingRail.gameObject.SetActive(step=="heat"&&!PageVisible);
         shutdownControl.gameObject.SetActive(step=="shutdown"&&!session.preparation.shutdownConfirmed&&!PageVisible);
         shutdownControl.interactable=session.CanInteract;
         inspectionHeat.gameObject.SetActive(step=="heat"&&!PageVisible);
         inspectionHeat.interactable=session.CanRecord;
-        sampleView.GetComponent<Image>().color=session.cameraDirector.CurrentAnchorName=="Sample"?new Color(.10f,.58f,.55f,.84f):Teal;
-        thermometerView.GetComponent<Image>().color=session.cameraDirector.CurrentAnchorName=="Thermometer"?new Color(.10f,.58f,.55f,.84f):Teal;
+        PracticalUiStyle.Select(sampleView,session.cameraDirector.CurrentAnchorName=="Sample");
+        PracticalUiStyle.Select(thermometerView,session.cameraDirector.CurrentAnchorName=="Thermometer");
         stirring.gameObject.SetActive(step=="heat"&&session.preparation.stirrer&&!PageVisible);
         stirring.interactable=session.CanUseTool;stirMode.gameObject.SetActive(stirring.gameObject.activeSelf);
         stirring.GetComponentInChildren<Text>().text=session.HandsFreeStirring?(session.ToolHeld?"Stop stirring":"Start stirring"):(session.ToolHeld?"Stirring…":"Hold Stir");

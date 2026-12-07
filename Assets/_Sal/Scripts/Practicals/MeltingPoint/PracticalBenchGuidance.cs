@@ -15,6 +15,9 @@ public partial class NaphthalenePracticalSession
     public Vector3 ThermometerClampPoint => thermometerClamp!=null?thermometerClamp.position
         :destinations["ClampThermometer"].transform.position+Vector3.up*.22f;
 
+    /// <summary>HCI 2026-12: guided capture applies to bench placements; the thermometer clamp and the sink keep their own drops.</summary>
+    internal bool AllowsCapture(Draggable item)=>item.id!="thermometer"&&!At("water")&&CanInteract;
+
     internal bool TryThermometerDrop(Draggable item,Vector2 pointer,Vector3 aim,out SnapZone snapped)
     {
         snapped=null;
@@ -61,7 +64,7 @@ public partial class NaphthalenePracticalSession
                     if(preparation.water)return "Water bath ready.";
                     if(beakerBackAtBench)return "Drag the filled beaker onto the wire gauze.";
                     if(!beakerAtSinkStation)return "Tap the beaker to carry it to the sink.";
-                    if(!waterFill.atSink)return "Drag the beaker under the spout onto the mint circle.";
+                    if(!waterFill.atSink)return "Drag the beaker under the spout onto the blue circle.";
                     if(waterFill.tapOn)return waterFill.volumeMl>WaterSettings.targetMl+WaterSettings.toleranceMl
                         ? "Tap the handle to stop the flow, then tap Empty to try again."
                         : "Tap the handle again when the surface reaches the marked line.";
@@ -74,7 +77,7 @@ public partial class NaphthalenePracticalSession
                 case "pack":return PackingInstruction();
                 case "invert":return "Drag the capillary into the fusion tube with its sealed end uppermost. The open end goes into the liquid.";
                 case "attach":return !preparation.capillaryPlaced?(IsBoiling?"Drag the fusion tube beside the thermometer bulb, onto its outline.":"Drag the capillary beside the thermometer bulb. Align the sample with the bulb."):preparation.band?"Thread secured. Keep it above water during immersion.":"Tap the highlighted thread to tie the tubes together. Keep the thread above water during immersion.";
-                case "immerse":return !preparation.clamped?"Drag the highlighted thermometer to the mint circle on the clamp."
+                case "immerse":return !preparation.clamped?"Drag the highlighted thermometer to the blue circle on the clamp."
                     : "Slide the bulb and sample below water. Keep them clear of the glass. Tap Confirm.";
                 case "ignite":return IsBoiling?"Tap Power on beside the electric bath heater. Start gently; do not apply a flame to the solvent.":"Tap Light beside the burner. A blue flame heats the water bath.";
                 case "heat":return !preparation.stirrer?"The glass stirrer is beside the bath. Drag it into the beaker. Then hold Stir while observing.":IsBoiling?"Keep stirring. Zoom into the fusion tube and record when a continuous bubble stream begins. Inspect the thermometer as needed.":MeltingInstruction();
@@ -153,8 +156,9 @@ public partial class NaphthalenePracticalSession
         foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
         var anchor=cameraDirector.anchors.Find(a=>a.name=="Action");
         if(anchor==null){var point=new GameObject("Action inspection").transform;point.SetParent(transform.parent,false);anchor=new CameraDirector.Anchor{name="Action",point=point,fov=44};cameraDirector.anchors.Add(anchor);}
-        float distance=Mathf.Max(.22f,bounds.size.magnitude*1.3f);anchor.point.position=bounds.center+new Vector3(.03f,distance*.6f,-distance);anchor.point.LookAt(bounds.center);
-        cameraDirector.SetInspectionTarget("Action",bounds.center);cameraDirector.MoveTo("Action",.3f);
+        anchor.fov=38;float distance=CameraDirector.SameWidth(Mathf.Max(.26f,bounds.size.magnitude*1.52f),44,38);anchor.point.position=bounds.center+CameraDirector.Square(CameraDirector.BenchPitch,distance);
+        var look=CameraDirector.Lift(bounds.center,distance);anchor.point.LookAt(look);
+        cameraDirector.SetInspectionTarget("Action",look);cameraDirector.MoveTo("Action",.3f);
     }
     void FrameAction()
     {
@@ -166,8 +170,9 @@ public partial class NaphthalenePracticalSession
         Vector3 centre=moving==null?stirCentre.position:moving.item.transform.position;
         var target=zones.FirstOrDefault(z=>z.canSnap&&(moving==null||z.acceptsId==moving.id));
         float span=.15f;if(target!=null){span=Vector3.Distance(centre,target.transform.position);centre=(centre+target.transform.position)*.5f;}
-        anchor.point.position=centre+new Vector3(.04f,Mathf.Max(.25f,span*.65f),-Mathf.Max(.38f,span*1.3f));
-        anchor.point.LookAt(centre);cameraDirector.SetInspectionTarget("Action",centre);cameraDirector.MoveTo("Action",.3f);
+        float reach=CameraDirector.SameWidth(Mathf.Max(.455f,span*1.45f),44,38);
+        anchor.fov=38;anchor.point.position=centre+CameraDirector.Square(CameraDirector.BenchPitch,reach);
+        var look=CameraDirector.Lift(centre,reach);anchor.point.LookAt(look);cameraDirector.SetInspectionTarget("Action",look);cameraDirector.MoveTo("Action",.3f);
     }
 
     void FrameThermometerPlacement(CameraDirector.Anchor anchor)
@@ -175,7 +180,7 @@ public partial class NaphthalenePracticalSession
         var grip=ThermometerGripPoint;
         var clamp=ThermometerClampPoint;
         var centre=(grip+clamp)*.5f;
-        var away=new Vector3(.10f,.25f,-1).normalized;
+        var away=new Vector3(0,.34f,-1).normalized;
         var rotation=Quaternion.LookRotation(-away);
         var local=Quaternion.Inverse(rotation)*(clamp-centre);
         anchor.fov=44;

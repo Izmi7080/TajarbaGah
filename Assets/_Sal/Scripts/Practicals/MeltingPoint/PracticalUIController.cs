@@ -20,13 +20,17 @@ public partial class PracticalUIController : MonoBehaviour
     Texture2D firstTexture,secondTexture;
     Font font;
     public RectTransform CanvasRoot { get; private set; }
-    static readonly Color Navy=PracticalUiStyle.Panel,Teal=PracticalUiStyle.ButtonFace,White=new Color(.95f,.98f,.98f);
+    // HCI 2026-12: theme roles (Light/Dark). Navy = card, Teal = quiet button, White = ink (text and line drawings).
+    static Color Navy=>PracticalUiStyle.Panel;
+    static Color Teal=>PracticalUiStyle.ButtonFace;
+    static Color White=>PracticalUiStyle.Ink;
+    static Color PageColour=>SalTheme.Get(SalTheme.Role.Page);
     void InitializeCanvas(NaphthalenePracticalSession owner)
     {
         session=owner;font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");rounded=RoundedSprite();
         var go=new GameObject("PracticalHUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=20;
-        CanvasRoot=go.GetComponent<RectTransform>();
+        CanvasRoot=go.GetComponent<RectTransform>();go.AddComponent<SalThemeRoot>();
         var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution=PracticalUiStyle.ReferenceResolution;scaler.matchWidthOrHeight=.5f;
         safe=Rect("SafeArea",CanvasRoot,Vector2.zero,Vector2.one);safe.gameObject.AddComponent<PracticalSafeArea>();
@@ -63,12 +67,12 @@ public partial class PracticalUIController : MonoBehaviour
 
     void BuildMenu()
     {
-        menu=Panel("Introduction",safe,Vector2.zero,Vector2.one,new Color(.02f,.05f,.07f,.88f));
+        menu=Panel("Introduction",safe,Vector2.zero,Vector2.one,PageColour);
         for(int i=0;i<PracticalDefinitions.AssignedIds.Length;i++)
         {
             string id=PracticalDefinitions.AssignedIds[i];var profile=PracticalDefinitions.Load(id);
             var selector=Button(menu,profile.curriculumNumber+" "+profile.chemicalName,new Vector2(.08f+i*.17f,.91f),new Vector2(.24f+i*.17f,.975f),()=>session.SelectExperiment(id),21);
-            selector.interactable=profile.playable;selector.GetComponent<Image>().color=id==session.Definition.experimentId?new Color(.10f,.58f,.55f,.90f):Teal;
+            selector.interactable=profile.playable;PracticalUiStyle.Select(selector,id==session.Definition.experimentId);
         }
         Label(menu,session.Definition.title,new Vector2(.14f,.76f),new Vector2(.88f,.91f),43);
         var thermal=session.Definition.thermal;
@@ -76,9 +80,9 @@ public partial class PracticalUIController : MonoBehaviour
             ? $"The bath warms at {thermal.clockScale:0.#}× and slows to {thermal.transitionClockScale:0.#}× near melting."
             : $"Heating uses an accelerated {thermal.clockScale:0.#}× simulation clock.";
         Label(menu,"Aim: "+session.Definition.aim+"\n\nApparatus: "+session.Definition.apparatus+"\n\nUse a water bath. Avoid inhaling vapour. Keep the sample away from direct flame.\n\n"+clock,new Vector2(.20f,.33f),new Vector2(.80f,.74f),27);
-        Button(menu,"Begin guided",new Vector2(.18f,.18f),new Vector2(.39f,.28f),()=>session.Begin(PracticalMode.Guided));
+        PracticalUiStyle.Primary(Button(menu,"Begin guided",new Vector2(.18f,.18f),new Vector2(.39f,.28f),()=>session.Begin(PracticalMode.Guided)));
         Button(menu,"Begin assessment",new Vector2(.41f,.18f),new Vector2(.64f,.28f),()=>session.Begin(PracticalMode.Assessment));
-        resume=Button(menu,"Resume",new Vector2(.66f,.18f),new Vector2(.82f,.28f),()=>session.Begin(session.steps.mode,true));
+        resume=PracticalUiStyle.Primary(Button(menu,"Resume",new Vector2(.66f,.18f),new Vector2(.82f,.28f),()=>session.Begin(session.steps.mode,true)));
         history=Button(menu,"Last notebook",new Vector2(.66f,.06f),new Vector2(.82f,.15f),()=>session.ShowLastNotebook(),21);
         Button(menu,"Study this experiment",new Vector2(.18f,.065f),new Vector2(.43f,.14f),()=>ShowStudy(false),23);
         AddLauncherButton(menu,new Vector2(.835f,.05f),new Vector2(.975f,.13f));
@@ -86,10 +90,10 @@ public partial class PracticalUIController : MonoBehaviour
     }
     void BuildPause()
     {
-        pause=Panel("Pause",safe,Vector2.zero,Vector2.one,new Color(.02f,.04f,.06f,.90f));
+        pause=Panel("Pause",safe,Vector2.zero,Vector2.one,PageColour);
         Label(pause,"Practical paused",new Vector2(.25f,.60f),new Vector2(.75f,.76f),45);
         Label(pause,"Heating and interactions are paused.\nLeaving during heating restarts it with a fresh sample.",new Vector2(.25f,.42f),new Vector2(.75f,.59f),27);
-        Button(pause,"Resume",new Vector2(.18f,.26f),new Vector2(.38f,.37f),()=>session.Pause(false));
+        PracticalUiStyle.Primary(Button(pause,"Resume",new Vector2(.18f,.26f),new Vector2(.38f,.37f),()=>session.Pause(false)));
         Button(pause,"Save and menu",new Vector2(.40f,.26f),new Vector2(.60f,.37f),()=>session.Menu());
         AddLauncherButton(pause,new Vector2(.62f,.26f),new Vector2(.82f,.37f));
         pause.gameObject.SetActive(false);
@@ -97,7 +101,7 @@ public partial class PracticalUIController : MonoBehaviour
 
     void BuildResults()
     {
-        results=Panel("Results",safe,Vector2.zero,Vector2.one,new Color(.02f,.05f,.07f,.97f));
+        results=Panel("Results",safe,Vector2.zero,Vector2.one,PageColour);
         resultsText=Label(results,"Result",new Vector2(.12f,.22f),new Vector2(.88f,.94f),27);
         var scrollRoot=Rect("ResultScroll",results,new Vector2(.10f,.22f),new Vector2(.90f,.94f));
         var viewport=Panel("Viewport",scrollRoot,Vector2.zero,Vector2.one,Color.clear);
@@ -109,13 +113,14 @@ public partial class PracticalUIController : MonoBehaviour
         var fitter=resultsText.gameObject.AddComponent<ContentSizeFitter>();fitter.verticalFit=ContentSizeFitter.FitMode.PreferredSize;
         PracticalUiStyle.VerticalScroll(scrollRoot,viewport,resultsText.rectTransform);
         Button(results,"Retry heating (practice)",new Vector2(.07f,.06f),new Vector2(.34f,.17f),()=>session.RetryHeating(),23);
-        Button(results,"Restart practical",new Vector2(.36f,.06f),new Vector2(.58f,.17f),()=>session.Begin(session.steps.mode),23);
+        PracticalUiStyle.Primary(Button(results,"Restart practical",new Vector2(.36f,.06f),new Vector2(.58f,.17f),()=>session.Begin(session.steps.mode),23));
         Button(results,"Menu",new Vector2(.60f,.06f),new Vector2(.74f,.17f),()=>session.Menu(),23);
         AddLauncherButton(results,new Vector2(.76f,.06f),new Vector2(.94f,.17f));
         results.gameObject.SetActive(false);
     }
     public void ShowMenu(bool canResume)
     {
+        ResetPrediction();
         ResetWaterTransferFade();
         ClosePackingOptions();CloseBeakerOptions();
         HideExtraPages();
@@ -159,6 +164,8 @@ public partial class PracticalUIController : MonoBehaviour
             resultsText.text+="\n\nWritten practical\nStudent · "+book.studentName+" • "+book.date+
                 "\nInitial appearance · "+book.initialAppearance+descriptions+"\nResult · "+book.result+"\nReflection · "+book.reflection;
         }
+        resultsText.text+=PredictionSummary();
+        RefreshResultSummary(result);
         if(PracticalProgressStore.LastError!=null)resultsText.text+="\n\n"+PracticalProgressStore.LastError;
     }
 
@@ -183,7 +190,7 @@ public partial class PracticalUIController : MonoBehaviour
         firstTexture=secondTexture=null;if(firstScale!=null)firstScale.texture=null;if(secondScale!=null)secondScale.texture=null;
         RefreshCapturedNumbers();
     }
-    void OnDestroy(){ClearCaptures();if(CanvasRoot!=null)Destroy(CanvasRoot.gameObject);if(rounded!=null){Destroy(rounded.texture);Destroy(rounded);}if(circleSprite!=null){Destroy(circleSprite.texture);Destroy(circleSprite);}foreach(var sprite in emojiSprites.Values){Destroy(sprite.texture);Destroy(sprite);}emojiSprites.Clear();}
+    void OnDestroy(){ReleaseThermometerInset();ClearCaptures();if(CanvasRoot!=null)Destroy(CanvasRoot.gameObject);if(rounded!=null){Destroy(rounded.texture);Destroy(rounded);}if(circleSprite!=null){Destroy(circleSprite.texture);Destroy(circleSprite);}foreach(var sprite in emojiSprites.Values){Destroy(sprite.texture);Destroy(sprite);}emojiSprites.Clear();}
     public void BeginPractical(){session.Begin(PracticalMode.Guided);}
     public void PerformAction(){session.Action();}
     RectTransform Rect(string name,Transform parent,Vector2 min,Vector2 max)
@@ -227,7 +234,7 @@ public partial class PracticalUIController : MonoBehaviour
     {
         var rect=Panel(value,parent,min,max,PracticalUiStyle.Entry);rect.GetComponent<Image>().raycastTarget=true;
         var input=rect.gameObject.AddComponent<InputField>();
-        var label=Label(rect,"",new Vector2(.04f,.04f),new Vector2(.96f,.96f),25);label.color=new Color(.1f,.15f,.18f);label.supportRichText=false;
+        var label=Label(rect,"",new Vector2(.04f,.04f),new Vector2(.96f,.96f),25);label.color=PracticalUiStyle.Ink;label.supportRichText=false;
         input.textComponent=label;input.targetGraphic=rect.GetComponent<Image>();input.characterLimit=multi?320:6;
         input.lineType=multi?InputField.LineType.MultiLineNewline:InputField.LineType.SingleLine;
         input.contentType=multi?InputField.ContentType.Standard:InputField.ContentType.DecimalNumber;
@@ -239,11 +246,11 @@ public partial class PracticalUIController : MonoBehaviour
     Slider SliderControl(Transform parent)
     {
         var rect=Rect("HeatSlider",parent,new Vector2(.06f,.14f),new Vector2(.94f,.44f));
-        var background=Panel("Track",rect,new Vector2(0,.38f),new Vector2(1,.62f),new Color(.5f,.65f,.67f));background.GetComponent<Image>().raycastTarget=true;
+        var background=Panel("Track",rect,new Vector2(0,.38f),new Vector2(1,.62f),PracticalUiStyle.Entry);background.GetComponent<Image>().raycastTarget=true;
         var fillArea=Rect("FillArea",rect,new Vector2(.02f,.38f),new Vector2(.98f,.62f));
-        var fill=Panel("Fill",fillArea,Vector2.zero,Vector2.one,Teal);
+        var fill=Panel("Fill",fillArea,Vector2.zero,Vector2.one,PracticalUiStyle.Selected);
         var handleArea=Rect("HandleArea",rect,new Vector2(.02f,0),new Vector2(.98f,1));
-        var handle=Panel("Handle",handleArea,new Vector2(0,0),new Vector2(0,1),White);
+        var handle=Panel("Handle",handleArea,new Vector2(0,0),new Vector2(0,1),PracticalUiStyle.Selected);
         handle.sizeDelta=new Vector2(35,0);handle.GetComponent<Image>().raycastTarget=true;
         var slider=rect.gameObject.AddComponent<Slider>();slider.fillRect=fill;slider.handleRect=handle;slider.targetGraphic=handle.GetComponent<Image>();slider.value=1f/6f;
         return slider;

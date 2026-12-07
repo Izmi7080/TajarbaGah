@@ -6,11 +6,29 @@ public partial class PracticalUIController
     OhmGuideHud benchGuide;
     (int Step, int Done, int Total, string Instruction, string Why) lastGuide;
     bool guideVisible;
+    string lastNote;
 
     void BuildBenchGuide()
     {
-        var dock = Rect("Instruction dock",run,new Vector2(.012f,.59f),new Vector2(BenchLeft-.012f,.865f));
-        benchGuide = new OhmGuideHud(run, System.Array.Empty<Bounds>(), session.steps.steps.Count, dock);
+        benchGuide = new OhmGuideHud(run, System.Array.Empty<Bounds>(), session.steps.steps.Count);
+        benchGuide.DiagramFor = _ => SalStepDiagrams.ForChemistry(session.StepId, session.IsBoiling);
+        // HCI 2026-12: teaching board behind the bench, placed for a typical bench view (gentle angle, from the front).
+        var bench = session.BenchBounds();
+        var look = CameraDirector.Lift(bench.center, 1.05f);
+        var position = bench.center + CameraDirector.Square(CameraDirector.BenchPitch, 1.05f);
+        benchGuide.Board = SalTeachingBoard.CreateBehind(session.transform, bench, position, Quaternion.LookRotation(look - position),
+            38, 16f / 9f, run, session.cameraDirector.cam, .64f, .36f);
+        benchGuide.Board.Dock.anchoredPosition = new Vector2(24, -116);
+    }
+
+    void StartNextTrial()
+    {
+        session.PlayUiSound();
+        string problem = session.RecordTrialAndRepeat();
+        if (string.IsNullOrEmpty(problem)) return;
+        // Missing readings or descriptions: open the page where they go, with the reason.
+        OpenPage(problem.StartsWith("Enter") ? "Readings" : "Workbook");
+        status.text = problem;
     }
 
     void RefreshBenchGuide()
@@ -27,11 +45,19 @@ public partial class PracticalUIController
         bool guided = session.steps.ShowHints;
         var state = (session.Step + 1, action.Done, action.Total,
             guided ? session.CurrentInstruction : session.AssessmentControlInstruction, guided ? action.Why : "");
-        if (state != lastGuide)
+        string note = GuidedNote();
+        if (state != lastGuide || note != lastNote)
         {
             lastGuide = state;
+            lastNote = note;
+            benchGuide.BoardNote = note;
+            // Help fades: from the second trial the circle labels and drag arrows step back (rings stay).
+            benchGuide.FadeHelp = session.TrialNumber > 1;
+            // HCI 2026-12 (Phase 5): once Trial 1 is switched off, Trial 2 is offered straight away in the coach line.
+            bool nextTrial = session.At("notebook") && !session.ShowingResults && session.TrialNumber < session.RequiredTrials;
             benchGuide.Present(state.Item1, session.steps.Current.title, state.Item4, state.Item2, state.Item3,
-                action.Units, context: state.Item5, showContext: session.At("water"));
+                action.Units, nextTrial ? "Start Trial " + (session.TrialNumber + 1) : null, nextTrial ? StartNextTrial : null,
+                context: state.Item5, showContext: session.At("water"));
         }
 
         var camera = session.cameraDirector.cam;

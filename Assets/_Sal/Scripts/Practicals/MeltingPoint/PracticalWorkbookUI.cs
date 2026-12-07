@@ -54,8 +54,11 @@ public partial class PracticalUIController
         if(!session.IsBoiling)secondScale=Raw(captures,"Fully liquid scale",new Vector2(.27f,.05f),new Vector2(.475f,.95f));
         capturedNumbers=Label(captures,"",new Vector2(.53f,.06f),new Vector2(.97f,.94f),26);
         RefreshCapturedNumbers();
-        t1=DraftInput(workbookPages[2],session.IsBoiling?"Current trial · continuous-bubble temperature (°C)":"Current trial · first liquid temperature (°C)","t1",false,120,true,"Copy the saved numeric temperature beside the scale. Enter only the number.");
-        if(!session.IsBoiling)t2=DraftInput(workbookPages[2],"Current trial · fully liquid temperature (°C)","t2",false,120,true,"Use the second capture. The final reading must be at least the first.");
+        // HCI 2026-12 (Phase 4): readings are typed once, on the readings sheet beside the thermometer captures.
+        // The workbook shows them here so nothing is typed twice.
+        t1=DraftInput(workbookPages[2],session.IsBoiling?"Current trial · continuous-bubble temperature (°C)":"Current trial · first liquid temperature (°C)","t1",false,120,true,"From your readings sheet. To change it, edit it there.");
+        if(!session.IsBoiling)t2=DraftInput(workbookPages[2],"Current trial · fully liquid temperature (°C)","t2",false,120,true,"From your readings sheet. To change it, edit it there.");
+        t1.interactable=false;if(t2!=null)t2.interactable=false;
         DraftInput(workbookPages[2],"Initial sample appearance","initialAppearance",true,170,false,session.IsBoiling?"Describe its colour and whether the liquid was clear or cloudy.":"Describe its colour and form. Example: white crystalline solid.");
         if(!session.IsBoiling)DraftInput(workbookPages[2],"Appearance after grinding (optional)","groundAppearance",true,170,false,"Describe how the grain size and appearance changed.");
         DraftInput(workbookPages[2],session.IsBoiling?"Describe the bubble stream at your observation":"Appearance at first liquid","onsetDescription",true,170,false,session.IsBoiling?"Describe where the bubbles came from and whether they formed a continuous stream.":"Look for a wet or clear region and describe any solid grains that remained.");
@@ -82,7 +85,7 @@ public partial class PracticalUIController
         var tabs=Rect("Workbook tabs",documentSheet,new Vector2(.04f,.035f),new Vector2(.96f,.11f));
         for(int i=0;i<5;i++){int n=i;workbookTabs.Add(Button(tabs,bookTitles[i],new Vector2(i*.20f,0),new Vector2(i*.20f+.19f,1),()=>SelectWorkbookPage(n),22));}
         StylePaperContents(documentSheet);
-        SelectPaperTab(workbookSubmit,true);
+        SelectPaperTab(workbookSubmit,true);SelectPaperTab(repeatTrial,true);
         SelectPaperTab(repeatTrial,true);
         document.gameObject.SetActive(false);
     }
@@ -127,8 +130,8 @@ public partial class PracticalUIController
         if(session.IsBoiling)Panel("Electric bath heater",diagram,new Vector2(.29f,.15f),new Vector2(.64f,.23f),new Color(.30f,.37f,.40f));
         else Panel("Burner",diagram,new Vector2(.445f,.02f),new Vector2(.48f,.17f),new Color(.2f,.4f,.8f));
         Panel("Stand",diagram,new Vector2(.69f,.04f),new Vector2(.70f,.88f),White);Panel("Clamp",diagram,new Vector2(.44f,.81f),new Vector2(.70f,.825f),White);
-        Label(diagram,session.IsBoiling?"Thermometer →\n\nThread above water →\n\nFusion tube / liquid →":"Thermometer →\n\nThread above water →\n\nSample beside bulb →",new Vector2(.025f,.35f),new Vector2(.32f,.83f),23);
-        Label(diagram,session.IsBoiling?"← Clamp and stand\n\n← Glass stirrer\n\n← Beaker / water\n\n← Electric heater":"← Clamp and stand\n\n← Glass stirrer\n\n← Beaker / water\n\n← Gauze and tripod\n\n← Burner",new Vector2(.73f,.02f),new Vector2(.98f,.88f),23);
+        Label(diagram,session.IsBoiling?"Thermometer →\n\nThread above water →\n\nFusion tube / liquid →":"Thermometer →\n\nThread above water →\n\nSample beside bulb →",new Vector2(.025f,.35f),new Vector2(.32f,.83f),23).resizeTextForBestFit=true;
+        Label(diagram,session.IsBoiling?"← Clamp and stand\n\n← Glass stirrer\n\n← Beaker / water\n\n← Electric heater":"← Clamp and stand\n\n← Glass stirrer\n\n← Beaker / water\n\n← Gauze and tripod\n\n← Burner",new Vector2(.73f,.02f),new Vector2(.98f,.88f),23).resizeTextForBestFit=true;
     }
     public void OpenPage(string kind)
     {

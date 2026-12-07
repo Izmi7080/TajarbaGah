@@ -68,9 +68,10 @@ namespace VirtualLab.Physics141
                 "R is the lower-voltage end. With COM connected here, the voltmeter compares both ends of the sample. This separate branch is called a parallel connection.")
         };
 
-        static readonly Color Gold = new(.66f, .35f, .08f);
-        static readonly Color Loop = new(.06f, .40f, .32f);
-        static readonly Color Branch = new(.12f, .34f, .58f);
+        // HCI 2026-12: theme roles. Main loop = ink, voltage branch = accent blue, "start here" end = warning amber.
+        static Color Gold => SalTheme.Get(SalTheme.Role.Warning);
+        static Color Loop => SalTheme.Get(SalTheme.Role.Ink);
+        static Color Branch => SalTheme.Get(SalTheme.Role.Accent);
         readonly RectTransform panel, board, linkLayer, hintLayer, preview;
         readonly Button[] tiles = new Button[6];
         readonly Image[] glyphs = new Image[6];
@@ -111,17 +112,17 @@ namespace VirtualLab.Physics141
             title.alignment = TextAnchor.MiddleLeft;
             title.fontStyle = FontStyle.Bold;
             var tackFace = PracticalUIController.CircleSprite();
-            PaperButton(OhmUi.Button(sheet, "Close diagram", .805f, .885f, .953f, .964f, () => { CancelDrag(); closed(); }), new Color(.86f, .89f, .837f), Ink);
+            PaperButton(OhmUi.Button(sheet, "Close diagram", .805f, .885f, .953f, .964f, () => { CancelDrag(); closed(); }), Neutral, Ink);
             board = OhmUi.Rect(sheet, "Diagram work area", .038f, .295f, .692f, .855f);
             OhmUi.Paint(board, GraphPaper, false);
             var grid = OhmUi.Rect(board, "Workbook grid", 0, 0, 1, 1).gameObject.AddComponent<OhmDiagramPaper>();
-            grid.color = new Color(.72f, .79f, .76f, .54f);
+            grid.color = Rule;
             grid.raycastTarget = false;
             linkLayer = OhmUi.Rect(board, "Drawn wires", 0, 0, 1, 1);
             for (int i = 0; i < terminalStubs.Length; i++)
             {
                 terminalStubs[i] = OhmUi.Rect(linkLayer, "Component pin", .5f, .5f, .5f, .5f);
-                OhmUi.Paint(terminalStubs[i], new Color(.47f, .54f, .50f), false);
+                OhmUi.Paint(terminalStubs[i], Muted, false);
             }
             hintLayer = OhmUi.Rect(board, "Temporary circuit hint", 0, 0, 1, 1);
             hintLayer.gameObject.SetActive(false);
@@ -144,10 +145,10 @@ namespace VirtualLab.Physics141
             Legend(sheet, .043f, "Main loop", Loop);
             Legend(sheet, .201f, "Voltage branch", Branch);
             hint = OhmUi.Button(sheet, "Circuit hint", .534f, .043f, .727f, .12f, ToggleHint);
-            PaperButton(hint, Loop, Color.white);
+            PaperButton(hint, Loop, OnAccent);
             hintLabel = hint.GetComponentInChildren<Text>();
             undo = OhmUi.Button(sheet, "Undo diagram link", .749f, .043f, .951f, .12f, Undo);
-            PaperButton(undo, new Color(.86f, .89f, .837f), Ink);
+            PaperButton(undo, Neutral, Ink);
 
             for (int i = 0; i < Symbols.Length; i++)
             {
@@ -155,7 +156,7 @@ namespace VirtualLab.Physics141
                 var p = Centers[i];
                 tiles[i] = OhmUi.Button(board, "Place " + Symbols[i], p.x - .044f, p.y - .075f, p.x + .044f, p.y + .075f,
                     () => { placed |= 1 << id; Refresh(); Changed?.Invoke(); });
-                PaperButton(tiles[i], new Color(.87f, .92f, .882f), Ink);
+                PaperButton(tiles[i], Note, Ink);
                 tiles[i].GetComponentInChildren<Text>().gameObject.SetActive(false);
                 glyphs[i] = OhmCircuitSymbols.Create(tiles[i].transform, (OhmSymbol)i, SymbolSize, Ink);
             }
@@ -213,7 +214,7 @@ namespace VirtualLab.Physics141
                 var role = Label(row, "Equipment role", .28f, .05f, .995f, .46f, 16);
                 role.text = Roles[i];
                 if (i != Equipment.Length - 1)
-                    OhmUi.Paint(OhmUi.Rect(row, "Key row divider", 0, -.029f, 1, -.012f), new Color(.75f, .77f, .71f), false);
+                    OhmUi.Paint(OhmUi.Rect(row, "Key row divider", 0, -.029f, 1, -.012f), Rule, false);
             }
         }
 
@@ -419,8 +420,8 @@ namespace VirtualLab.Physics141
             {
                 bool active = (placed & 1 << i) != 0;
                 tiles[i].interactable = !active;
-                tiles[i].image.color = active ? Color.clear : new Color(.87f, .92f, .882f);
-                glyphs[i].color = active ? Ink : new Color(.33f, .42f, .39f);
+                tiles[i].image.color = active ? Color.clear : Note;
+                glyphs[i].color = active ? Ink : Muted;
                 ends[i * 2].gameObject.SetActive(active);
                 ends[i * 2 + 1].gameObject.SetActive(active);
                 Tint(tiles[i], guided && !active ? Loop : (Color?)null);
@@ -458,7 +459,7 @@ namespace VirtualLab.Physics141
                 reason.text = Sequence[next].Reason;
                 message.text = links.Count == Sequence.Length ? "Undo a wrong wire to make space."
                     : selected.HasValue ? "Tap the other highlighted terminal to finish the wire."
-                    : "Tap the gold terminal, then the green one. You can also drag between them.";
+                    : "Tap the amber terminal, then the blue one. You can also drag between them.";
             }
             else
             {

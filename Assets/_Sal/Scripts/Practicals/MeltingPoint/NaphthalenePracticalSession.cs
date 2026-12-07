@@ -21,6 +21,15 @@ public partial class NaphthalenePracticalSession : MonoBehaviour
     internal bool HasLoosePowder => preparation.collected && preparation.packedHeightMm < preparation.sampleHeightMm;
     public string SampleTarget { get { return SampleSettings.ColumnDescription; } }
     public string StepId { get { return steps.Current!=null?steps.Current.id:""; } }
+    /// <summary>HCI 2026-12: the working area of the bench (apparatus start positions and bench destinations).</summary>
+    public Bounds BenchBounds()
+    {
+        var bounds=new Bounds(items[0].homePosition,Vector3.one*.05f);
+        foreach(var b in items)bounds.Encapsulate(b.homePosition);
+        foreach(var z in zones)if(Vector3.Distance(z.transform.position,bounds.center)<1.2f)bounds.Encapsulate(z.transform.position);
+        bounds.Expand(new Vector3(.1f,.3f,.1f));
+        return bounds;
+    }
     public bool At(string id) { return steps.IsCurrent(id); }
     static bool IsHeatingStep(string id) { return id=="ignite"||id=="heat"||id=="shutdown"; }
     public StepController steps;
@@ -469,7 +478,7 @@ public partial class NaphthalenePracticalSession : MonoBehaviour
             {
                 if(At("heat")&&!IsBoiling&&Simulation.onset.captured)inspectedFirstLiquid=Simulation.onset;
                 if(At("immerse")&&!preparation.clamped){FrameThermometerPlacement(shot);return;}
-                if(!preparation.clamped){centre=(thermometer.position+destinations["ClampThermometer"].transform.position)*.5f+Vector3.up*.08f;offset=new Vector3(.02f,.46f,-.56f);shot.fov=48;}
+                if(!preparation.clamped){centre=(thermometer.position+destinations["ClampThermometer"].transform.position)*.5f+Vector3.up*.08f;offset=CameraDirector.Square(CameraDirector.BenchPitch,CameraDirector.SameWidth(.725f,48,40));shot.fov=40;}
                 else {centre=thermometer.TransformPoint(new Vector3(0,.065f+.22f*Simulation.thermometer/100f,-.006f));offset=thermometer.rotation*new Vector3(0,.01f,-.23f);shot.fov=IsBoiling?28:24;}
             }
             else if(anchor=="Sample"&&IsBoiling)
@@ -477,39 +486,43 @@ public partial class NaphthalenePracticalSession : MonoBehaviour
             else if(anchor=="Sample")
             {centre=packedSolid.parent.TransformPoint(new Vector3(0,.001f+preparation.sampleHeightMm*.0005f,0));offset=thermometer.rotation*new Vector3(.018f,.006f,-.05f);shot.fov=30;}
             else if(anchor=="Capillary"&&IsBoiling)
-            {centre=(fusionTube.position+lookup["capillary"].item.transform.position)*.5f+Vector3.up*.02f;offset=new Vector3(.025f,.22f,-.25f);shot.fov=45;}
+            {centre=(fusionTube.position+lookup["capillary"].item.transform.position)*.5f+Vector3.up*.02f;offset=new Vector3(0,.22f,-.25f);shot.fov=45;}
             else if(anchor=="Capillary")
             {
-                if(!preparation.capillaryPlaced&&!preparation.sampleAccepted){centre=(mortarCentre.position+lookup["capillary"].item.transform.position)*.5f+Vector3.up*.035f;offset=new Vector3(.03f,.30f,-.30f);shot.fov=46;}
-                else {centre=lookup["capillary"].item.transform.position+Vector3.up*.033f;offset=new Vector3(.035f,.10f,-.21f);shot.fov=34;}
+                if(!preparation.capillaryPlaced&&!preparation.sampleAccepted){centre=(mortarCentre.position+lookup["capillary"].item.transform.position)*.5f+Vector3.up*.035f;offset=new Vector3(0,.30f,-.30f);shot.fov=46;}
+                else {centre=lookup["capillary"].item.transform.position+Vector3.up*.033f;offset=new Vector3(0,.10f,-.21f);shot.fov=34;}
             }
             else if(anchor=="Mortar")
             {
-                if(!preparation.sample){centre=(samplePortion.position+mortarCentre.position)*.5f;offset=new Vector3(.02f,.40f,-.38f);shot.fov=48;}
-                else if(!preparation.pestle){centre=(lookup["pestle"].item.transform.position+mortarCentre.position)*.5f+Vector3.up*.04f;offset=new Vector3(.025f,.30f,-.29f);shot.fov=48;}
-                else {centre=mortarCentre.position+new Vector3(.005f,.04f,0);offset=new Vector3(.025f,.25f,-.23f);shot.fov=46;}
+                if(!preparation.sample){centre=(samplePortion.position+mortarCentre.position)*.5f;offset=new Vector3(0,.40f,-.38f);shot.fov=48;}
+                else if(!preparation.pestle){centre=(lookup["pestle"].item.transform.position+mortarCentre.position)*.5f+Vector3.up*.04f;offset=new Vector3(0,.30f,-.29f);shot.fov=48;}
+                else {centre=mortarCentre.position+new Vector3(.005f,.04f,0);offset=new Vector3(0,.25f,-.23f);shot.fov=46;}
             }
             else if(anchor=="Attachment")
             {
                 if(CanTieThread)StageLooseThread();
                 centre=(bandAttachedTarget.position+rubberBand.position)*.5f;
-                offset=new Vector3(.025f,.19f,-.21f);
+                offset=new Vector3(0,.19f,-.21f);
                 shot.fov=39;
                 cameraDirector.ResetShot(anchor);
             }
             else if(anchor=="Stirrer")
-            {centre=preparation.stirrer?stirCentre.position:(stirCentre.position+lookup["stirrer"].item.transform.position)*.5f;offset=new Vector3(.01f,.35f,-.40f);shot.fov=46;}
+            {centre=preparation.stirrer?stirCentre.position:(stirCentre.position+lookup["stirrer"].item.transform.position)*.5f;offset=CameraDirector.Square(22,CameraDirector.SameWidth(.53f,46,40));shot.fov=40;}
             else if(anchor=="Preparation")
-            {centre=(waterContainer.position+lookup["beaker"].item.transform.position)*.5f+Vector3.up*.06f;offset=new Vector3(.01f,.39f,-.45f);shot.fov=48;}
+            {centre=(waterContainer.position+lookup["beaker"].item.transform.position)*.5f+Vector3.up*.06f;offset=CameraDirector.Square(CameraDirector.BenchPitch,CameraDirector.SameWidth(.6f,48,40));shot.fov=40;}
             else if(anchor=="Immersion")
             {
                 centre=lookup["beaker"].item.transform.position+Vector3.up*(At("water")?waterPosition.y+waterScale.y:.075f);
-                offset=At("water")?new Vector3(.015f,.006f,-.29f):new Vector3(.035f,.012f,-.40f);shot.fov=At("water")?38:42;
+                offset=At("water")?new Vector3(0,.006f,-.29f):new Vector3(0,.012f,-.40f);shot.fov=At("water")?38:42;
             }
             else if(anchor=="Burner")
-            {centre=flameVisual.position-Vector3.up*.015f;offset=new Vector3(.07f,.055f,-.32f);shot.fov=40;}
+            {centre=flameVisual.position-Vector3.up*.015f;offset=CameraDirector.Square(12,.33f);shot.fov=40;}
             else {cameraDirector.MoveTo(anchor,At("heat")||At("shutdown")?.2f:.35f);return;}
-            shot.point.position=centre+offset;shot.point.rotation=Quaternion.LookRotation(centre-shot.point.position);
+            // Bench-wide shots (gentle angle) look slightly above the work so the bench, not the floor, fills the frame.
+            shot.point.position=centre+offset;
+            if(Mathf.Abs(offset.x)<.0001f&&offset.y>0&&Vector3.Angle(new Vector3(0,offset.y,offset.z),Vector3.back)<CameraDirector.BenchPitch+.5f)
+                centre=CameraDirector.Lift(centre,offset.magnitude);
+            shot.point.rotation=Quaternion.LookRotation(centre-shot.point.position);
             cameraDirector.SetInspectionTarget(anchor,centre);
         }
         cameraDirector.MoveTo(anchor,At("heat")||At("shutdown")?.2f:.35f);
@@ -855,6 +868,20 @@ public partial class NaphthalenePracticalSession : MonoBehaviour
     {
         audioFocused=focused;
         if(!focused)sounds?.Stop();
+    }
+    /// <summary>
+    /// HCI 2026-12 / INTEGRATION (Tajarbagah): Android back (Escape) goes back one step and never quits:
+    /// close the open page, leave a close-up, then pause (the pause page has Resume and All practicals).
+    /// From the experiment menu or results, back saves and returns to the app menu.
+    /// </summary>
+    public void Back()
+    {
+        if(leavingForLauncher)return;
+        if(DocumentOpen){ui.ClosePage();return;}
+        if(InMenu||ShowingResults){ReturnToLauncher();return;}
+        if(IsPaused){Pause(false);return;}
+        if(cameraDirector.IsInspection&&!At("water")&&CanChangeView){ReturnToBench();return;}
+        Pause(true);
     }
     public void ReturnToLauncher()
     {

@@ -123,11 +123,20 @@ namespace VirtualLab.Physics141
             pendingSource = wiring.PendingSource;
             hasSelectedLead = wiring.HasSelection;
             task = Next();
-            if (wiring.Guided && CurrentCheck() is OhmCheck check && (progress.reviewedChecks & (1 << (int)check)) == 0)
+            var check = CurrentCheck();
+            if (!wiring.Guided && check is OhmCheck question && (progress.reviewedChecks & (1 << (int)question)) == 0)
             {
-                bench.OpenCheck(check);
+                bench.OpenCheck(question);
                 return;
             }
+            // Guided: the same idea appears on the teaching board as a note; nothing stops the experiment.
+            // HCI 2026-12 (Phase 6): if the tour was skipped, each piece of equipment is introduced the first time it is used.
+            string newEquipment = FirstUse();
+            hud.BoardNote = !wiring.Guided ? null
+                : newEquipment != null ? newEquipment
+                : task == Task.Observe && measurements.Count == 0 ? OhmQuiz.Think(OhmCheck.Predict, false)
+                : task == Task.Observe && measurements.Count is 1 or 2 ? OhmQuiz.Think(OhmCheck.Predict)
+                : check is OhmCheck note ? OhmQuiz.Think(note) : null;
             var missing = MissingLead();
             wiring.MountingSample = task == Task.Mount;
             wiring.AcceptLinks = task == Task.Wire;
@@ -137,6 +146,18 @@ namespace VirtualLab.Physics141
             bench.ShowWorkbook(task == Task.Workbook);
             ChooseView();
             Present(missing);
+        }
+
+        string FirstUse()
+        {
+            int index = task switch
+            {
+                Task.Clean => 6, Task.Mount => 5, Task.Meters => wiring.CurrentRange == MeterRange.Off ? 1 : 2,
+                Task.Power or Task.Voltage => 0, Task.Center => 4, Task.CloseKey => 3, _ => -1
+            };
+            if (index < 0 || (identified & 1 << index) != 0) return null;
+            var item = Equipment[index];
+            return "New: " + item.Name + ". " + item.Description + " " + item.Use;
         }
 
         bool AtReadingPosition => !wiring.Guided || measurements.Rheostat == suggested;
@@ -151,6 +172,7 @@ namespace VirtualLab.Physics141
                 => OhmCheck.MeterMode,
             Task.Zero => OhmCheck.Wiring,
             Task.Center or Task.Power => OhmCheck.Zero,
+            Task.Observe when measurements.Count == 0 && !measurements.Retaking => OhmCheck.Predict,
             Task.Observe when measurements.Count == 1 && !measurements.Retaking => OhmCheck.Readings,
             Task.Observe when measurements.Count == 3 && !measurements.Retaking => OhmCheck.Resistance,
             Task.Workbook when !progress.submitted => OhmCheck.Graph,
@@ -225,7 +247,7 @@ namespace VirtualLab.Physics141
                     var item = lastIdentified >= 0 ? Equipment[lastIdentified] : default;
                     hud.Present(1, "Meet the equipment", lastIdentified < 0 ? "Tap each circled item to see what it does."
                             : item.Name + " · " + item.Description,
-                        CountBits(identified), Equipment.Length, "items", finished ? "Continue" : null,
+                        CountBits(identified), Equipment.Length, "items", finished ? "Continue" : "Skip tour",
                         () => { introductionDone = true; Invalidate(); }, item.Use ?? "", showContext: true);
                     break;
                 case Task.Diagram:
@@ -234,7 +256,7 @@ namespace VirtualLab.Physics141
                         diagram.LinkCount, 7, "links", "Open diagram", bench.OpenDiagram);
                     break;
                 case Task.Clean:
-                    hud.Present(3, "Clean the lead end", "Drag the red probe onto the mint circle on the sandpaper.",
+                    hud.Present(3, "Clean the lead end", "Drag the red probe onto the blue circle on the sandpaper.",
                         0, 1, "prepared");
                     break;
                 case Task.Mount:
@@ -278,7 +300,7 @@ namespace VirtualLab.Physics141
                         CountBits(zeros), 5, "setup actions");
                     break;
                 case Task.Center:
-                    hud.Present(6, "Center the rheostat", wiring.Guided ? "Drag the black handle to the mint circle in the middle."
+                    hud.Present(6, "Center the rheostat", wiring.Guided ? "Drag the black handle to the blue circle in the middle."
                             : "Drag the black handle to the middle of the coil.", 2, 5, "setup actions",
                         context: "The middle is 25 Ω. Starting here leaves room to raise or lower the current for later readings.",
                         showContext: wiring.Guided);
@@ -306,7 +328,7 @@ namespace VirtualLab.Physics141
                             : wiring.Guided ? $"Set the rheostat to {suggested:0} Ω" : "Move the rheostat slider",
                         ready ? "Read A on the left and V on the right, then tap Capture pair."
                             : takingReading ? "Hold the slider still so the readings settle."
-                            : wiring.Guided ? $"Drag the black handle {(movingRight ? "right" : "left")} to the mint circle, then let go."
+                            : wiring.Guided ? $"Drag the black handle {(movingRight ? "right" : "left")} to the blue circle, then let go."
                             : "Drag the black slider to get a different reading.",
                         measurements.Count, 5, "readings", ready ? "Capture pair" : null, Record,
                         wiring.Guided ? RheostatExplanation(takingReading, movingRight) : "",

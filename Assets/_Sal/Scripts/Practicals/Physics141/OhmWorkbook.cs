@@ -109,7 +109,7 @@ namespace VirtualLab.Physics141
                 float y = i / 24f;
                 bool major = i % 4 == 0;
                 OhmUi.Paint(OhmUi.Rect(chart, "Horizontal grid", 0, y, 1, y + (major ? .0026f : .0016f)),
-                    i == 0 ? Ink : major ? Rule : new Color(.86f, .88f, .83f), false);
+                    i == 0 ? Ink : major ? Rule : Neutral, false);
                 if (major)
                     Label(graph, (i / 4).ToString(), .021f, .149f + y * .726f, .052f, .199f + y * .726f, 18,
                         alignment: TextAnchor.MiddleRight);
@@ -119,7 +119,7 @@ namespace VirtualLab.Physics141
                 float x = i / 32f;
                 bool major = i % 4 == 0;
                 OhmUi.Paint(OhmUi.Rect(chart, "Vertical grid", x, 0, x + (major ? .0017f : .0009f), 1),
-                    i == 0 ? Ink : major ? Rule : new Color(.86f, .88f, .83f), false);
+                    i == 0 ? Ink : major ? Rule : Neutral, false);
                 if (major)
                     Label(graph, (i / 4 * .05f).ToString("0.00", CultureInfo.InvariantCulture),
                         .036f + x * .576f, .111f, .09f + x * .576f, .163f, 18);
@@ -154,7 +154,7 @@ namespace VirtualLab.Physics141
             {
                 AddPhoneEntry(conclusion, EditConclusion);
                 conclusionEditor = OhmUi.Rect(root, "Conclusion editor", 0, 0, 1, 1);
-                OhmUi.Paint(conclusionEditor, new Color(.03f, .10f, .13f, .76f));
+                OhmUi.Paint(conclusionEditor, SalTheme.Get(SalTheme.Role.Card));
                 var writing = OhmUi.Rect(conclusionEditor, "Conclusion writing panel", .04f, .69f, .96f, .985f);
                 Surface(writing, Paper);
                 Label(writing, "What does the graph show?", .035f, .67f, .68f, .94f, 25, true, TextAnchor.MiddleLeft);
@@ -175,7 +175,7 @@ namespace VirtualLab.Physics141
             calculatorLabel.color = Ink;
             assignCalculator = calculator.assign;
             foreach (var key in keys.GetComponentsInChildren<Button>())
-                PaperButton(key, key == assignCalculator ? Accent : Neutral, key == assignCalculator ? Color.white : Ink);
+                PaperButton(key, key == assignCalculator ? Accent : Neutral, key == assignCalculator ? OnAccent : Ink);
             calc.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
         }
@@ -192,13 +192,13 @@ namespace VirtualLab.Physics141
 
         static Button Button(Transform parent, string caption, float left, float bottom, float right, float top,
             Action clicked, bool primary = false) => PaperButton(OhmUi.Button(parent, caption, left, bottom, right, top, () => clicked()),
-                primary ? Accent : Neutral, primary ? Color.white : Ink);
+                primary ? Accent : Neutral, primary ? OnAccent : Ink);
 
         static InputField Field(Transform parent, string name, float left, float bottom, float right, float top,
             bool numeric, Action<string> edited)
         {
             var field = OhmUi.Field(parent, name, left, bottom, right, top, numeric, value => edited(value));
-            ((Image)field.targetGraphic).color = Color.white;
+            ((Image)field.targetGraphic).color = Paper;
             field.textComponent.color = Ink;
             if (!numeric) field.textComponent.alignment = TextAnchor.UpperLeft;
             OhmUi.Paint(OhmUi.Rect(field.transform, "Writing line", 0, 0, 1, .048f), Rule, false);
@@ -209,7 +209,7 @@ namespace VirtualLab.Physics141
         {
             void Select()
             {
-                if (calculatorTarget != null) calculatorTarget.targetGraphic.color = Color.white;
+                if (calculatorTarget != null) calculatorTarget.targetGraphic.color = Paper;
                 calculatorTarget = field;
                 if (observation >= 0 && row != observation)
                 {
@@ -256,7 +256,7 @@ namespace VirtualLab.Physics141
         static void MarkSelected(Button button, bool selected)
         {
             button.image.color = selected ? Accent : Neutral;
-            button.GetComponentInChildren<Text>().color = selected ? Color.white : Ink;
+            button.GetComponentInChildren<Text>().color = selected ? OnAccent : Ink;
         }
 
         void ShowCalculator(bool show)
@@ -272,7 +272,7 @@ namespace VirtualLab.Physics141
         {
             bool open = calc.gameObject.activeSelf;
             if (calculatorTarget != null)
-                calculatorTarget.targetGraphic.color = open ? PracticalUiStyle.EntryHighlight : Color.white;
+                calculatorTarget.targetGraphic.color = open ? PracticalUiStyle.EntryHighlight : Paper;
             calculatorLabel.text = calculatorTarget == null ? "Tap a number field to select it" : $"Assign to {calculatorTarget.name}";
             assignCalculator.interactable = open && CanAssign(out _);
         }
@@ -283,7 +283,8 @@ namespace VirtualLab.Physics141
             if (calculatorTarget == null || !calculatorTarget.gameObject.activeInHierarchy ||
                 calculatorOperation.text.Length > 0 || !Number(calculatorResult.text, out double value))
                 return false;
-            entry = value.ToString("0.######", CultureInfo.InvariantCulture);
+            // HCI 2026-12 (Phase 4): results are written to two decimal places, like the table (15.066 → 15.07).
+            entry = Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
             return entry.Length <= calculatorTarget.characterLimit;
         }
 
@@ -297,7 +298,7 @@ namespace VirtualLab.Physics141
         internal void Restore(OhmProgress progress)
         {
             data = progress;
-            if (calculatorTarget != null) calculatorTarget.targetGraphic.color = Color.white;
+            if (calculatorTarget != null) calculatorTarget.targetGraphic.color = Paper;
             calculatorTarget = null;
             row = selectedPoint = 0;
             drawingLine = false;
@@ -340,7 +341,7 @@ namespace VirtualLab.Physics141
             for (int i = 0; i < pairTabs.Length; i++)
             {
                 MarkSelected(pairTabs[i], i == row);
-                tableRows[i].color = i == row ? new Color(.88f, .924f, .86f) : GraphPaper;
+                tableRows[i].color = i == row ? Selected : GraphPaper;
             }
         }
 

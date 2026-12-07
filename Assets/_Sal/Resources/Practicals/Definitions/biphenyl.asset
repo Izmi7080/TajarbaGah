@@ -55,7 +55,7 @@ MonoBehaviour:
   - id: "setup"
     title: "Assemble the water bath"
     cameraAnchor: "Overview"
-    guidedHint: "Take tripod, gauze and beaker from the tray. Drag them onto the green destinations in that order."
+    guidedHint: "Take tripod, gauze and beaker from the tray. Bring each one near its blue outline and it settles into place, in that order."
   - id: "water"
     title: "Fill the beaker"
     cameraAnchor: "Preparation"

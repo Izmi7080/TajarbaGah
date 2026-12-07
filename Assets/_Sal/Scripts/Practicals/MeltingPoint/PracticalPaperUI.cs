@@ -23,6 +23,6 @@ public partial class PracticalUIController
     static void SelectPaperTab(Button button, bool selected)
     {
         button.targetGraphic.color = selected ? OhmSheet.Accent : OhmSheet.Neutral;
-        button.GetComponentInChildren<Text>().color = selected ? Color.white : OhmSheet.Ink;
+        button.GetComponentInChildren<Text>().color = selected ? OhmSheet.OnAccent : OhmSheet.Ink;
     }
 }

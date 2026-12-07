@@ -5,7 +5,9 @@ using UnityEngine.UI;
 namespace VirtualLab.Physics141
 {
     // These IDs are saved as bits in OhmProgress. The question array defines the display order.
-    internal enum OhmCheck { Wiring = 0, Readings = 1, Graph = 2, Apparatus = 3, Key = 4, Contacts = 5, MeterMode = 6, Zero = 7, Resistance = 8 }
+    // HCI 2026-12 (Phase 3): checks are asked in Assessment only; Guided shows them on the teaching board as "Think"
+    // notes without stopping the experiment. Predict asks before the first reading.
+    internal enum OhmCheck { Wiring = 0, Readings = 1, Graph = 2, Apparatus = 3, Key = 4, Contacts = 5, MeterMode = 6, Zero = 7, Resistance = 8, Predict = 9 }
 
     internal sealed class OhmQuiz
     {
@@ -53,6 +55,10 @@ namespace VirtualLab.Physics141
                 new[] { "No current flows through the nichrome.", "Both meters are switched off.", "The rheostat always blocks current." },
                 0, "The open key breaks the loop. Think about what the two meters measure at the sample.",
                 "The open key stops current through the nichrome. With zero current, there is no voltage drop across that wire either."),
+            new(OhmCheck.Predict, "Sliding the rheostat handle right puts more wire in the circuit. Before you look: will the current go up or down?",
+                new[] { "Up", "Down", "Stay the same" },
+                1, "More wire in the loop means more resistance. The supply stays at 6.0 V.",
+                "Down. More wire adds resistance, so less current flows from the same 6.0 V supply."),
             new(OhmCheck.Readings, "You saved one pair. What should you change to get a different pair?",
                 new[] { "Move the rheostat slider.", "Raise the power supply above 6.0 V.", "Swap the meter leads." },
                 0, "Keep the supply at 6.0 V. Which control changes the resistance in the circuit?",
@@ -66,6 +72,15 @@ namespace VirtualLab.Physics141
                 2, "In a graph of voltage against current, the second quantity goes along the bottom.",
                 "Put current (I) on the horizontal axis and voltage (V) on the vertical axis. For an ohmic wire at constant temperature, the points lie close to a straight line.")
         };
+
+        /// <summary>Guided: the check as a teaching note for the board (question, then the answer).</summary>
+        internal static string Think(OhmCheck check, bool reveal = true)
+        {
+            var question = Array.Find(Questions, q => q.Check == check);
+            if (check == OhmCheck.Predict)
+                return reveal ? "You saw it: " + question.Explanation : "Predict: " + question.Prompt;
+            return "Think: " + question.Prompt + "\n" + question.Explanation;
+        }
 
         readonly Text number, prompt, feedback;
         readonly Button[] choices = new Button[3];
@@ -82,7 +97,7 @@ namespace VirtualLab.Physics141
             Page = page;
             this.close = close;
             var root = page.transform;
-            OhmUi.Label(root, "Check your understanding", .06f, .85f, .94f, .96f, 34).color = PracticalUiStyle.EntryHighlight;
+            OhmUi.Label(root, "Check your understanding", .06f, .85f, .94f, .96f, 34).color = SalTheme.Get(SalTheme.Role.Accent);
             number = OhmUi.Label(root, "", .08f, .78f, .92f, .85f, 22);
             prompt = OhmUi.Label(root, "", .075f, .64f, .925f, .78f, 34);
             for (int i = 0; i < choices.Length; i++)
@@ -97,6 +112,7 @@ namespace VirtualLab.Physics141
             feedback.name = "Check feedback";
             continueButton = OhmUi.Button(root, "Continue practical", .63f, .032f, .915f, .115f, () => close(current.Check));
             skipButton = OhmUi.Button(root, "Skip check", .085f, .032f, .31f, .115f, () => close(current.Check));
+            PracticalUiStyle.Primary(continueButton);
         }
 
         internal void Prepare(OhmCheck check)
@@ -122,13 +138,13 @@ namespace VirtualLab.Physics141
             if (option != current.Correct)
             {
                 feedback.text = "Try again. " + current.Hint;
-                feedback.color = new Color(1f, .81f, .55f);
+                feedback.color = SalTheme.Get(SalTheme.Role.Warning);
                 choices[option].interactable = false;
                 return;
             }
             answered = true;
             feedback.text = "Correct. " + current.Explanation;
-            feedback.color = PracticalUiStyle.EntryHighlight;
+            feedback.color = SalTheme.Get(SalTheme.Role.Accent);
             for (int i = 0; i < choices.Length; i++) choices[i].interactable = false;
             continueButton.gameObject.SetActive(true);
             skipButton.gameObject.SetActive(false);
