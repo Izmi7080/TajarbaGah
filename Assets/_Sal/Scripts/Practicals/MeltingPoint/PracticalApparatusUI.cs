@@ -25,7 +25,7 @@ public partial class PracticalUIController
     void BuildCompactZoom()
     {
         zoomStrip=Rect("InspectionControls",run,new Vector2(.12f,.045f),new Vector2(BenchLeft-.012f,.108f));
-        Button(zoomStrip,"Bench",Vector2.zero,Vector2.one,session.ReturnToBench,21);
+        benchViewButton=Button(zoomStrip,"Bench",Vector2.zero,Vector2.one,session.ReturnToBench,21);
     }
 
     // Code-drawn emoji-style sprites avoid missing system emoji glyphs on Android.

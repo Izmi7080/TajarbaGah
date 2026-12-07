@@ -13,7 +13,7 @@ public partial class PracticalUIController
             CloseBeakerOptions();
             session.RefillWater();
         }));
-        var shade = Panel("Water station transition", safe, Vector2.zero, Vector2.one, new Color(.045f,.08f,.092f));
+        var shade = Panel("Water station transition", safe, Vector2.zero, Vector2.one, SalTheme.Get(SalTheme.Role.Page));
         shade.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
         waterTransferFade = shade.gameObject.AddComponent<CanvasGroup>();
         ResetWaterTransferFade();

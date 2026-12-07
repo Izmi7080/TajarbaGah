@@ -6,11 +6,55 @@ public partial class PracticalUIController
     OhmGuideHud benchGuide;
     (int Step, int Done, int Total, string Instruction, string Why) lastGuide;
     bool guideVisible;
+    string lastNote;
 
     void BuildBenchGuide()
     {
-        var dock = Rect("Instruction dock",run,new Vector2(.012f,.59f),new Vector2(BenchLeft-.012f,.865f));
-        benchGuide = new OhmGuideHud(run, System.Array.Empty<Bounds>(), session.steps.steps.Count, dock);
+        benchGuide = new OhmGuideHud(run, System.Array.Empty<Bounds>(), session.steps.steps.Count);
+        benchGuide.DiagramFor = _ => SalStepDiagrams.ForChemistry(session.StepId, session.IsBoiling);
+        // HCI 2026-12: teaching board behind the bench, placed for a typical bench view (gentle angle, from the front).
+        var bench = session.BenchBounds();
+        var look = CameraDirector.Lift(bench.center, 1.05f);
+        var position = bench.center + CameraDirector.Square(CameraDirector.BenchPitch, 1.05f);
+        benchGuide.Board = SalTeachingBoard.CreateBehind(session.transform, bench, position, Quaternion.LookRotation(look - position),
+            38, 16f / 9f, run, session.cameraDirector.cam, .66f, .48f);
+        // Twelve steps on the checklist: only drawn when large enough to read; otherwise the docked copy is used.
+        benchGuide.Board.MinReadableHeight = .30f;
+        benchGuide.CoachSpan = new Vector2(BenchLeft + .01f, BenchRight - .01f);
+        benchGuide.StageNames = session.steps.steps.ConvertAll(step => step.title).ToArray();
+        benchGuide.Takeaway = ChemistryTakeaway;
+    }
+
+    // What each finished chemistry step leaves written on the board.
+    string ChemistryTakeaway(int stage)
+    {
+        if (stage < 1 || stage > session.steps.steps.Count) return null;
+        switch (session.steps.steps[stage - 1].id)
+        {
+            case "setup": return "Tripod, gauze and beaker make a water bath. The water heats the sample gently and evenly.";
+            case "water": return "About 100 mL of water covers the thermometer bulb and the sample.";
+            case "seal": return "A sealed end keeps the powder in and the bath water out.";
+            case "sample": return session.IsBoiling ? "The fusion tube holds a little of the liquid." : "The solid goes into the mortar to be ground.";
+            case "grind": return "Fine powder packs evenly, so it melts evenly.";
+            case "pack": return "A short, tight 10 mm column gives a sharp melting reading.";
+            case "invert": return "The open end of the capillary sits in the liquid.";
+            case "attach": return "The sample sits beside the bulb, so both are at the same temperature.";
+            case "immerse": return "Bulb and sample under water; the thread stays above the water.";
+            case "ignite": return session.IsBoiling ? "The heater warms the bath. Never use a flame with a flammable liquid." : "The flame heats the water, and the water heats the sample.";
+            case "heat": return session.IsBoiling ? "Boiling point: the steady temperature when bubbles stream out." : "Melting point: from the first drop of liquid to the last crystal. Heat slowly near it.";
+            case "shutdown": return "Always switch off the heat before writing up.";
+            default: return null;
+        }
+    }
+
+    void StartNextTrial()
+    {
+        session.PlayUiSound();
+        string problem = session.RecordTrialAndRepeat();
+        if (string.IsNullOrEmpty(problem)) return;
+        // Missing readings or descriptions: open the page where they go, with the reason.
+        OpenPage(problem.StartsWith("Enter") ? "Readings" : "Workbook");
+        status.text = problem;
     }
 
     void RefreshBenchGuide()
@@ -25,19 +69,43 @@ public partial class PracticalUIController
 
         var action = session.GuideAction();
         bool guided = session.steps.ShowHints;
-        var state = (session.Step + 1, action.Done, action.Total,
-            guided ? session.CurrentInstruction : session.AssessmentControlInstruction, guided ? action.Why : "");
-        if (state != lastGuide)
+        // HCI 2026-12 (feedback round 2): while heating is being taught, the coach line follows the lesson.
+        UpdateHeatLesson();
+        bool lesson = InHeatLesson;
+        var lessonText = lesson ? HeatLessonText() : default;
+        var state = (session.Step + 1, lesson ? lessonText.Done : action.Done, lesson ? lessonText.Total : action.Total,
+            lesson ? lessonText.Instruction : guided ? session.CurrentInstruction : session.AssessmentControlInstruction,
+            lesson ? lessonText.Why : guided ? action.Why : "");
+        string note = GuidedNote();
+        if (state != lastGuide || note != lastNote)
         {
             lastGuide = state;
+            lastNote = note;
+            benchGuide.BoardNote = note;
+            // Help fades: from the second trial the circle labels and drag arrows step back (rings stay).
+            benchGuide.FadeHelp = session.TrialNumber > 1;
+            // HCI 2026-12 (Phase 5): once Trial 1 is switched off, Trial 2 is offered straight away in the coach line.
+            bool nextTrial = session.At("notebook") && !session.ShowingResults && session.TrialNumber < session.RequiredTrials;
+            bool skippable = lesson && lessonText.Skippable;
+            benchGuide.KeepHelp = lesson;
             benchGuide.Present(state.Item1, session.steps.Current.title, state.Item4, state.Item2, state.Item3,
-                action.Units, context: state.Item5, showContext: session.At("water"));
+                lesson ? "parts" : action.Units,
+                skippable ? "Next" : nextTrial ? "Start Trial " + (session.TrialNumber + 1) : null,
+                skippable ? SkipLessonPart : nextTrial ? StartNextTrial : null,
+                context: state.Item5, showContext: session.At("water") || lesson);
         }
 
         var camera = session.cameraDirector.cam;
         bool moving = session.cameraDirector.IsMoving || session.drag.IsHolding || session.Busy;
         benchGuide.BeginRings();
-        if (!session.cameraDirector.IsMoving)
+        if (lesson)
+        {
+            // Screen controls are circled like apparatus, with the same "Tap"/"Drag" label.
+            var control = HeatLessonControl();
+            if (control != null && !session.Busy)
+                benchGuide.RingOnScreen(0, control, Mathf.Min(Mathf.Max(control.rect.width, control.rect.height) + 26, 150));
+        }
+        else if (!session.cameraDirector.IsMoving)
         {
             if (action.Source is Vector3 source) benchGuide.Ring(0, camera, source, 58, draw: guided && !session.Busy);
             if (action.Target is Vector3 target) benchGuide.Ring(1, camera, target, 52, true, guided && !session.Busy);

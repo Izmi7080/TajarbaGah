@@ -33,6 +33,8 @@ public class CameraDirector : MonoBehaviour
     readonly Dictionary<string,float> zooms=new Dictionary<string,float>();
     readonly Dictionary<string,Vector3> inspectionTargets=new Dictionary<string,Vector3>();
     public float ZoomFactor { get { return CurrentAnchorName!=null&&zooms.ContainsKey(CurrentAnchorName)?zooms[CurrentAnchorName]:1f; } }
+    /// <summary>How far the View pad has turned the current shot (degrees), for teaching the pad.</summary>
+    public Vector2 ViewAngle { get { return CurrentAnchorName!=null&&viewAngles.ContainsKey(CurrentAnchorName)?viewAngles[CurrentAnchorName]:Vector2.zero; } }
     public bool IsInspection { get { return CurrentAnchorName!=null&&CurrentAnchorName!="Overview"; } }
     public void SetInspectionTarget(string name,Vector3 target){inspectionTargets[name]=target;}
     public void ResetShot(string name){zooms.Remove(name);viewAngles.Remove(name);StopView();}
@@ -72,6 +74,47 @@ public class CameraDirector : MonoBehaviour
     void Awake()
     {
         if (cam == null) cam = Camera.main;
+        SquareSceneShots();
+    }
+
+    // HCI 2026-12 camera rules: every shot faces the bench squarely (no yaw, no roll). Bench-wide shots use a gentle
+    // 15–20° downward angle from further back with a narrower lens; only top-down close-ups (mortar) stay steep.
+    public const float BenchPitch = 22f;   // camera height above the work
+    public const float LookPitch = 15f;    // what the student sees: a gentle downward look
+    public const float OhmPitch = 18f;
+    public const float OverviewFov = 40f;
+
+    /// <summary>Offset from a target that looks straight along the bench at the given downward angle.</summary>
+    public static Vector3 Square(float pitch, float distance) => Quaternion.Euler(pitch, 0, 0) * new Vector3(0, 0, -distance);
+
+    /// <summary>Distance that keeps the same visible width after changing the field of view.</summary>
+    /// <summary>Raise the look point so a camera placed at BenchPitch looks down only LookPitch (less floor, more wall).</summary>
+    public static Vector3 Lift(Vector3 centre, float distance) =>
+        centre + Vector3.up * distance * (Mathf.Sin(BenchPitch * Mathf.Deg2Rad) - Mathf.Cos(BenchPitch * Mathf.Deg2Rad) * Mathf.Tan(LookPitch * Mathf.Deg2Rad));
+
+    public static float SameWidth(float distance, float fromFov, float toFov) =>
+        distance * Mathf.Tan(fromFov * .5f * Mathf.Deg2Rad) / Mathf.Tan(toFov * .5f * Mathf.Deg2Rad);
+
+    void SquareSceneShots()
+    {
+        foreach (var a in anchors)
+        {
+            if (a.point == null) continue;
+            var target = a.point.position + a.point.forward * 1.6f;
+            float pitch = a.point.eulerAngles.x;
+            if (pitch > 180) pitch -= 360;
+            float distance = 1.6f;
+            if (a.name == "Overview" || a.name == "Heating" || a.name == "Preparation")
+            {
+                // Further back, narrower lens, same framing width, gentle angle.
+                pitch = Mathf.Clamp(pitch, 15f, 20f);
+                float fov = a.fov > 0 ? a.fov : cam != null ? cam.fieldOfView : 48f;
+                float narrower = a.name == "Overview" ? OverviewFov : Mathf.Min(fov, 42f);
+                distance = SameWidth(distance, fov, narrower);
+                a.fov = narrower;
+            }
+            a.point.SetPositionAndRotation(target + Square(pitch, distance), Quaternion.Euler(pitch, 0, 0));
+        }
     }
 
     Anchor Find(string anchorName)
@@ -121,6 +164,7 @@ public class CameraDirector : MonoBehaviour
             return;
         }
         if (running != null) StopCoroutine(running);
+        if (SalAccess.ReduceMotion) { running = null; IsMoving = false; StopView(); Apply(a); CurrentAnchorName = anchorName; Arrived?.Invoke(anchorName); return; }
         running = StartCoroutine(Glide(a, anchorName, duration < 0f ? defaultDuration : duration));
     }
 

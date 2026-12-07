@@ -20,8 +20,8 @@ public partial class NaphthalenePracticalSession
         if(!PracticalTrialStatistics.Reading(Draft.t1,out first)||!PracticalTrialStatistics.Reading(IsBoiling?Draft.t1:Draft.t2,out second)||second<first)
             return IsBoiling?"Enter the saved continuous-bubble temperature.":"Enter both saved temperatures. The final reading must be at least the first.";
         if(!Simulation.HasRequiredObservations)return "Record the required observations before repeating.";
-        if(string.IsNullOrWhiteSpace(Draft.initialAppearance)||string.IsNullOrWhiteSpace(Draft.onsetDescription)||(!IsBoiling&&string.IsNullOrWhiteSpace(Draft.completionDescription)))
-            return IsBoiling?"Describe the initial sample and the bubble stream.":"Describe the initial sample, first liquid and final disappearance of solid.";
+        // HCI 2026-12 (Phase 5): the next trial is offered as soon as the two readings are in. Written descriptions are
+        // kept if present and are required once, before the final submission.
         var record=CurrentTrial(true);completedTrials.Add(record);
         Draft.trial1Reading=Draft.t1;
         saved.currentTrial++;

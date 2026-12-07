@@ -15,6 +15,7 @@ public partial class PracticalUIController
     Text calculatorResult,calculatorOperation;
     Button assignCalculator;
     InputField calculatedMean,calculatorTarget;
+    Button nextTrialFromReadings;
     Tajurbah_Gah.calc borrowedCalculator;
     bool refreshingReadings;
     void BuildReadingsSheet()
@@ -58,14 +59,19 @@ public partial class PracticalUIController
             PracticalUiStyle.Calculator(calculator,AssignCalculator,RefreshCalculatorSelection,session.PlayUiSound);
         var written=Button(sheet,"Open written workbook",new Vector2(.04f,.035f),new Vector2(.33f,.115f),()=>OpenPage("Workbook"),25);
         Button(sheet,"Study observations",new Vector2(.36f,.035f),new Vector2(.65f,.115f),()=>{ShowStudy(false);SelectStudy(4);},24);
+        // HCI 2026-12 (Phase 5): after Trial 1, the next trial starts from here as soon as both readings are typed.
+        nextTrialFromReadings=Button(sheet,"Start Trial 2",new Vector2(.696f,.035f),new Vector2(.952f,.115f),()=>{
+            var problem=session.RecordTrialAndRepeat();
+            if(problem.Length>0)readingSummary.text=problem;
+        },24);
         StylePaperContents(sheet);
-        SelectPaperTab(written,true);
+        SelectPaperTab(written,true);SelectPaperTab(nextTrialFromReadings,true);
         SelectPaperTab(assignCalculator,true);
         readingsSheet.gameObject.SetActive(false);
         var readingsButton=run.Find("CornerNavigation/Readings");
         if(readingsButton!=null)
         {
-            var badge=Card("Saved count",readingsButton,new Vector2(.72f,.65f),new Vector2(1.12f,1.05f),new Color(.85f,.35f,.16f,.95f));readingBadge=Label(badge,"0",Vector2.zero,Vector2.one,19);readingBadge.alignment=TextAnchor.MiddleCenter;
+            var badge=Card("Saved count",readingsButton,new Vector2(.72f,.65f),new Vector2(1.12f,1.05f),new Color(.85f,.35f,.16f,.95f));readingBadge=Label(badge,"0",Vector2.zero,Vector2.one,19);readingBadge.color=Color.white;readingBadge.alignment=TextAnchor.MiddleCenter;
         }
     }
     public void ShowReadings()
@@ -104,6 +110,7 @@ public partial class PracticalUIController
         int count=session.CompletedTrials.Sum(t=>(t.onset.captured?1:0)+(session.IsBoiling?0:t.completion.captured?1:0))+(session.Simulation.onset.captured?1:0)+(session.IsBoiling?0:session.Simulation.completion.captured?1:0);
         if(readingBadge!=null){readingBadge.text=count.ToString();readingBadge.transform.parent.gameObject.SetActive(count>0);}
         if(readingsSheet==null||!readingsSheet.gameObject.activeSelf)return;
+        if(nextTrialFromReadings!=null)nextTrialFromReadings.gameObject.SetActive(session.At("notebook")&&session.TrialNumber<session.RequiredTrials);
         refreshingReadings=true;
         for(int t=0;t<2;t++)
         {

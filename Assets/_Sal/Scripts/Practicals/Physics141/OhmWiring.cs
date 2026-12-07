@@ -66,6 +66,8 @@ namespace VirtualLab.Physics141
         internal Func<bool> CanMoveWiper;
         Vector2 down;
         LineRenderer preview;
+        /// <summary>HCI 2026-12 (feedback round 2): the post a held lead will join if released now (nearest within reach).</summary>
+        internal Terminal? HoverTarget { get; private set; }
 
 
         public void Configure(OhmBench owner, AudioSource audio)
@@ -207,11 +209,28 @@ namespace VirtualLab.Physics141
             Changed?.Invoke();
         }
 
+        // HCI 2026-12 (Phase 3): a wrong lead explains what would happen in a real circuit, then points to the fix.
+        static string Consequence(Terminal a, Terminal b)
+        {
+            static bool Ammeter(Terminal t) => t is Terminal.CurrentAmps or Terminal.CurrentCom;
+            static bool Voltmeter(Terminal t) => t is Terminal.VoltageVolts or Terminal.VoltageCom;
+            static bool Sample(Terminal t) => t is Terminal.WireLeft or Terminal.WireRight or Terminal.WireLeftSense or Terminal.WireRightSense;
+            static bool Loop(Terminal t) => t is Terminal.SupplyPlus or Terminal.SupplyMinus or Terminal.KeyIn or Terminal.KeyOut
+                or Terminal.RheostatFixed or Terminal.RheostatWiper;
+            if (a is Terminal.SupplyPlus && b is Terminal.SupplyMinus || b is Terminal.SupplyPlus && a is Terminal.SupplyMinus)
+                return "That joins + straight to − with nothing in between: a short circuit. The supply would trip. Connect the circled sockets.";
+            if (Ammeter(a) && Sample(b) || Ammeter(b) && Sample(a))
+                return "If the ammeter went across the wire, almost all the current would rush through the meter and the supply would trip. The ammeter goes in the loop.";
+            if (Voltmeter(a) && Loop(b) || Voltmeter(b) && Loop(a))
+                return "A voltmeter in the loop would block the current, so both meters would read almost zero. The voltmeter goes across the wire.";
+            return null;
+        }
+
         void Connect(int from, int to)
         {
             if (Expected is Lead route && !route.Joins((Terminal)from, (Terminal)to))
             {
-                Feedback = "Try again. Connect the two circled sockets.";
+                Feedback = Consequence((Terminal)from, (Terminal)to) ?? "Try again. Connect the two circled sockets.";
                 return;
             }
             if (from == to || leads.Count >= Reference.Length || Occupied(from) || Occupied(to))
@@ -319,7 +338,30 @@ namespace VirtualLab.Physics141
             var plane = new Plane(Vector3.up, point);
             if (!plane.Raycast(ray, out float distance)) return;
             if (preview == null) preview = BuildCable((Terminal)dragStart.Value);
-            Draw(preview, point, ray.GetPoint(distance) + Vector3.up * .028f);
+            // Large fingers: the lead end jumps to the nearest post within reach and that post is marked, so the learner
+            // sees exactly where it will connect before letting go.
+            var hover = DropCandidate(e.position, dragStart.Value);
+            HoverTarget = hover.HasValue ? (Terminal)hover.Value : null;
+            Draw(preview, point, hover.HasValue ? posts.WireSpot((Terminal)hover.Value) + Vector3.up * .01f
+                : ray.GetPoint(distance) + Vector3.up * .028f);
+            // HCI 2026-12 (step 5): in Guided, bringing the lead near the highlighted post is enough: the post takes
+            // over and the connector is seated with its animation. A wrong post still needs a deliberate drop.
+            if (Guided && Editable && Expected is Lead lead && lead.Uses((Terminal)dragStart.Value))
+            {
+                var other = lead.from == (Terminal)dragStart.Value ? lead.to : lead.from;
+                var camera = bench.Rig.ViewCamera;
+                var target = camera.WorldToScreenPoint(bench.Sockets[(int)other].position);
+                if (target.z > 0 && !Occupied((int)other) && !NeedsOpening(lead).HasValue && !posts.Moving(lead.from) && !posts.Moving(lead.to)
+                    && Vector2.Distance(e.position, target) < camera.pixelHeight * .10f)
+                {
+                    int from = dragStart.Value;
+                    Release();
+                    source = null;
+                    selected = -1;
+                    Refresh();
+                    Connect(from, (int)other);
+                }
+            }
         }
 
         public void OnPointerUp(PointerEventData e)
@@ -339,7 +381,8 @@ namespace VirtualLab.Physics141
                 WiperReleased?.Invoke();
                 return;
             }
-            var hit = Hit(e.position, droppingWire: dragged && !HasDraft);
+            var hit = dragged && !HasDraft && HoverTarget.HasValue ? (int)HoverTarget.Value
+                : Hit(e.position, droppingWire: dragged && !HasDraft);
             int? from = dragStart;
             bool wasDrag = dragged;
             Release();
@@ -420,6 +463,7 @@ namespace VirtualLab.Physics141
             directGesture = false;
             if (pointer.HasValue) bench.Rig.LockMovement(false);
             pointer = dragStart = null;
+            HoverTarget = null;
             movingWiper = false;
             if (preview != null) Destroy(preview.gameObject);
             preview = null;
@@ -497,9 +541,29 @@ namespace VirtualLab.Physics141
         {
             var camera = bench.Rig.ViewCamera;
             int? best = null;
-            float max = camera.pixelHeight * (droppingWire ? .044f : .029f);
+            // HCI 2026-12 (Phase 6): larger touch areas for posts and sockets (nearest one still wins).
+            float max = camera.pixelHeight * (droppingWire ? .075f : .05f);
             for (int i = 0; i < bench.Sockets.Length; i++)
             {
+                var point = camera.WorldToScreenPoint(bench.Sockets[i].position);
+                if (point.z <= 0) continue;
+                float distance = Mathf.Min(Vector2.Distance(screen, point),
+                    Vector2.Distance(screen, camera.WorldToScreenPoint(posts.CapSpot((Terminal)i))));
+                if (distance >= max) continue;
+                best = i;
+                max = distance;
+            }
+            return best;
+        }
+
+        int? DropCandidate(Vector2 screen, int start)
+        {
+            var camera = bench.Rig.ViewCamera;
+            int? best = null;
+            float max = camera.pixelHeight * .10f;
+            for (int i = 0; i < bench.Sockets.Length; i++)
+            {
+                if (i == start) continue;
                 var point = camera.WorldToScreenPoint(bench.Sockets[i].position);
                 if (point.z <= 0) continue;
                 float distance = Mathf.Min(Vector2.Distance(screen, point),

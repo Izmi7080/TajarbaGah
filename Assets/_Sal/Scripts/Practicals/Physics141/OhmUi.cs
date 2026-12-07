@@ -29,7 +29,7 @@ namespace VirtualLab.Physics141
             var rect = Rect(parent, value, left, bottom, right, top);
             var text = rect.gameObject.AddComponent<Text>();
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.color = Color.white;
+            text.color = SalTheme.Get(SalTheme.Role.Ink);
             text.alignment = TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 14;
@@ -62,7 +62,7 @@ namespace VirtualLab.Physics141
         {
             var root = Rect(parent, name, left, bottom, right, top);
             var track = Rect(root, "Track", .02f, .34f, .98f, .66f);
-            Paint(track, PracticalUiStyle.Panel, false);
+            Paint(track, SalTheme.Get(SalTheme.Role.Inset), false);
             var area = Rect(root, "Handle area", .045f, 0, .955f, 1);
             var handle = Rect(area, "Handle", 0, .12f, 0, .88f);
             handle.sizeDelta = new Vector2(42, 0);

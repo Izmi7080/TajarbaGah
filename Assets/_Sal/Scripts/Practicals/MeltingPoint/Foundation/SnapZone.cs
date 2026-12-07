@@ -35,7 +35,28 @@ public class SnapZone : MonoBehaviour
     void OnEnable()
     {
         All.Add(this);
+        Recolour();
         SetHighlight(false);
+    }
+
+    // HCI 2026-12: destination outlines use the same ice blue as the on-screen target circles (were green).
+    bool recoloured;
+    void Recolour()
+    {
+        if (recoloured || highlight == null) return;
+        recoloured = true;
+        foreach (var renderer in highlight.GetComponentsInChildren<Renderer>(true))
+        {
+            var material = renderer.material;
+            foreach (var property in new[] { "_BaseColor", "_Color" })
+            {
+                if (!material.HasProperty(property)) continue;
+                var colour = SalTheme.TargetRing;
+                colour.a = material.GetColor(property).a;
+                material.SetColor(property, colour);
+            }
+            if (material.HasProperty("_EmissionColor")) material.SetColor("_EmissionColor", SalTheme.TargetRing * .6f);
+        }
     }
 
     void OnDisable()
@@ -68,7 +89,8 @@ public class SnapZone : MonoBehaviour
 
         Occupant = d;
         float accuracy = 1f - Mathf.Clamp01(dist / snapRadius);
-        d.GlideTo(Target.position, alignRotation ? Target.rotation : d.transform.rotation);
+        // HCI 2026-12: a visible settle (lift and set down) so the student sees the item being placed.
+        d.GlideTo(Target.position, alignRotation ? Target.rotation : d.transform.rotation, SalAccess.Duration(.42f));
         if(StepController.Instance!=null&&StepController.Instance.ShowHints)
         {
             if(feedback!=null)StopCoroutine(feedback);
